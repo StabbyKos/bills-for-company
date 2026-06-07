@@ -1,0 +1,3403 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>熙悦禾健康管理 - 企业级多城市记账系统</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.0/dist/umd/supabase.min.js"></script>
+<script>
+// ==================== Supabase Configuration ====================
+const SUPABASE_URL = 'https://qnhhqhvjkkapgzizdmub.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_zOdd8_cwzuz_a-Dfzpih4A_vH-3IP8t';
+let supabase = null;
+
+function initSupabase() {
+  try {
+    if (SUPABASE_URL && SUPABASE_KEY && typeof window.supabase.createClient === 'function') {
+      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      console.log('Supabase initialized successfully');
+      setupRealtimeSubscriptions();
+    } else {
+      console.warn('Supabase not configured, using localStorage fallback');
+      supabase = null;
+    }
+  } catch(e) {
+    console.warn('Supabase init failed:', e);
+    supabase = null;
+  }
+}
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        primary: '#165DFF',
+        'primary-dark': '#0E4AD6',
+        'primary-light': '#E8F0FF',
+      }
+    }
+  }
+}
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap');
+* { font-family: 'Noto Sans SC', sans-serif; }
+.sidebar-item { transition: all 0.2s; }
+.sidebar-item:hover { background: rgba(22,93,255,0.08); }
+.sidebar-item.active { background: rgba(22,93,255,0.12); border-right: 3px solid #165DFF; }
+.card { transition: all 0.2s; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+.dark .card:hover { box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+.fade-in { animation: fadeIn 0.3s ease-in; }
+@keyframes fadeIn { from { opacity:0; transform: translateY(10px);} to { opacity:1; transform: translateY(0);} }
+.modal { backdrop-filter: blur(4px); }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+.dark ::-webkit-scrollbar-thumb { background: #475569; }
+.status-pending { background: #FEF3C7; color: #92400E; }
+.status-approved { background: #D1FAE5; color: #065F46; }
+.status-rejected { background: #FEE2E2; color: #991B1B; }
+.dark .status-pending { background: rgba(254,243,199,0.2); }
+.dark .status-approved { background: rgba(209,250,229,0.2); }
+.dark .status-rejected { background: rgba(254,226,226,0.2); }
+/* Image upload styles */
+.image-preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.image-preview-item { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
+.image-preview-item img { width: 100%; height: 100%; object-fit: cover; }
+.image-preview-item .remove-btn { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; background: rgba(0,0,0,0.6); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; }
+/* Dashboard time filter compact style */
+.time-filter-btn { padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 500; transition: all 0.2s; border: 1px solid transparent; }
+.time-filter-btn:hover { background: rgba(22,93,255,0.08); }
+.time-filter-btn.active { background: #165DFF; color: white; }
+.dark .time-filter-btn:hover { background: rgba(22,93,255,0.15); }
+</style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100 transition-colors duration-300">
+
+<!-- Login Screen -->
+<div id="loginScreen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-blue-100 dark:from-gray-900 dark:to-gray-800">
+  <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-8 w-full max-w-md mx-4 fade-in">
+    <div class="text-center mb-8">
+      <div class="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-heart-pulse text-white text-2xl"></i>
+      </div>
+      <h1 class="text-2xl font-bold text-gray-800 dark:text-white">熙悦禾健康管理</h1>
+      <p class="text-gray-500 dark:text-gray-400 mt-1">企业级多城市记账系统</p>
+    </div>
+    <div id="loginForm">
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">手机号</label>
+        <input type="tel" id="loginPhone" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入手机号">
+      </div>
+      <div class="mb-6">
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">密码</label>
+        <input type="password" id="loginPassword" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入密码">
+      </div>
+      <button onclick="handleLogin()" class="w-full bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg transition-colors">
+        登录
+      </button>
+      <div class="mt-4 text-center">
+        <button onclick="showRegister()" class="text-primary hover:underline text-sm">还没有账号？立即注册</button>
+      </div>
+      <div class="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-xs text-gray-600 dark:text-gray-400">
+        <p class="font-medium mb-1">登录提示：</p>
+        <p>请使用您的手机号和密码登录</p>
+        <p class="mt-1 text-gray-400">忘记密码请联系管理员</p>
+      </div>
+    </div>
+    <div id="registerForm" class="hidden">
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">姓名</label>
+        <input type="text" id="regName" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入姓名">
+      </div>
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">手机号</label>
+        <input type="tel" id="regPhone" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入手机号">
+      </div>
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">密码</label>
+        <input type="password" id="regPassword" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入密码">
+      </div>
+      <div class="mb-6">
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">确认密码</label>
+        <input type="password" id="regPassword2" class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请再次输入密码">
+      </div>
+      <button onclick="handleRegister()" class="w-full bg-primary hover:bg-primary-dark text-white font-semibold py-2.5 rounded-lg transition-colors">
+        注册
+      </button>
+      <div class="mt-4 text-center">
+        <button onclick="showLogin()" class="text-primary hover:underline text-sm">已有账号？立即登录</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="mainApp" class="hidden">
+  <!-- Top Navigation -->
+  <nav class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 fixed top-0 left-0 right-0 z-40 h-16">
+    <div class="flex items-center justify-between h-full px-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+          <i class="fas fa-heart-pulse text-white"></i>
+        </div>
+        <span class="text-lg font-bold text-gray-800 dark:text-white hidden sm:block">熙悦禾健康管理</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <button onclick="toggleDarkMode()" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300">
+          <i class="fas fa-moon" id="darkModeIcon"></i>
+        </button>
+        <div class="relative">
+          <button onclick="toggleUserMenu()" class="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+            <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white text-sm font-medium" id="userAvatar">A</div>
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-300 hidden sm:block" id="userName">管理员</span>
+            <i class="fas fa-chevron-down text-xs text-gray-500"></i>
+          </button>
+          <div id="userMenu" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50">
+            <div class="px-4 py-2 border-b border-gray-200 dark:border-gray-700">
+              <p class="text-sm font-medium text-gray-800 dark:text-white" id="menuUserName">管理员</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400" id="menuUserRole">超级管理员</p>
+            </div>
+            <button onclick="showSettings()" class="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">
+              <i class="fas fa-cog mr-2"></i>系统设置
+            </button>
+            <button onclick="logout()" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+              <i class="fas fa-sign-out-alt mr-2"></i>退出登录
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-16 bottom-0 w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 overflow-y-auto z-30 hidden md:block" id="sidebar">
+    <div class="p-4">
+      <div class="mb-4">
+        <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">当前城市</label>
+        <select id="citySelect" onchange="changeCity()" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-800 dark:text-white">
+          <option value="all">全部城市</option>
+        </select>
+      </div>
+      <nav class="space-y-1">
+        <button onclick="navigateTo('dashboard')" class="sidebar-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="dashboard">
+          <i class="fas fa-chart-line w-5 text-center text-primary"></i>
+          <span>仪表盘</span>
+        </button>
+        <button onclick="navigateTo('accounting')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="accounting">
+          <i class="fas fa-book w-5 text-center text-primary"></i>
+          <span>智能记账</span>
+        </button>
+        <button onclick="navigateTo('records')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="records">
+          <i class="fas fa-list w-5 text-center text-primary"></i>
+          <span>账目查询</span>
+        </button>
+        <button onclick="navigateTo('personnel')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="personnel">
+          <i class="fas fa-users w-5 text-center text-primary"></i>
+          <span>人员管理</span>
+        </button>
+        <button onclick="navigateTo('cities')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="cities">
+          <i class="fas fa-city w-5 text-center text-primary"></i>
+          <span>城市管理</span>
+        </button>
+        <button onclick="navigateTo('invoice')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="invoice">
+          <i class="fas fa-file-invoice w-5 text-center text-primary"></i>
+          <span>发票OCR</span>
+        </button>
+        <button onclick="navigateTo('reports')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="reports">
+          <i class="fas fa-chart-pie w-5 text-center text-primary"></i>
+          <span>报表分析</span>
+        </button>
+        <button onclick="navigateTo('budget')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="budget">
+          <i class="fas fa-wallet w-5 text-center text-primary"></i>
+          <span>预算管理</span>
+        </button>
+        <button onclick="navigateTo('logs')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="logs">
+          <i class="fas fa-history w-5 text-center text-primary"></i>
+          <span>操作日志</span>
+        </button>
+        <button onclick="navigateTo('settings')" id="settingsMenuBtn" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="settings">
+          <i class="fas fa-cog w-5 text-center text-primary"></i>
+          <span>系统设置</span>
+        </button>
+        <button onclick="navigateTo('users')" id="usersMenuBtn" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hidden" data-page="users">
+          <i class="fas fa-user-shield w-5 text-center text-primary"></i>
+          <span>用户管理</span>
+        </button>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- Mobile Sidebar Toggle -->
+  <button onclick="toggleMobileSidebar()" class="md:hidden fixed bottom-4 right-4 w-12 h-12 bg-primary rounded-full shadow-lg flex items-center justify-center text-white z-50">
+    <i class="fas fa-bars"></i>
+  </button>
+
+  <!-- Mobile Sidebar Overlay -->
+  <div id="mobileSidebarOverlay" onclick="toggleMobileSidebar()" class="hidden fixed inset-0 bg-black/50 z-40 md:hidden"></div>
+  <div id="mobileSidebar" class="hidden fixed left-0 top-16 bottom-0 w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 overflow-y-auto z-50 md:hidden">
+    <div class="p-4">
+      <div class="mb-4">
+        <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">当前城市</label>
+        <select id="citySelectMobile" onchange="changeCityMobile()" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-800 dark:text-white">
+          <option value="all">全部城市</option>
+        </select>
+      </div>
+      <nav class="space-y-1" id="mobileNav">
+        <button onclick="navigateTo('dashboard')" class="sidebar-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="dashboard">
+          <i class="fas fa-chart-line w-5 text-center text-primary"></i>
+          <span>仪表盘</span>
+        </button>
+        <button onclick="navigateTo('accounting')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="accounting">
+          <i class="fas fa-book w-5 text-center text-primary"></i>
+          <span>智能记账</span>
+        </button>
+        <button onclick="navigateTo('records')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="records">
+          <i class="fas fa-list w-5 text-center text-primary"></i>
+          <span>账目查询</span>
+        </button>
+        <button onclick="navigateTo('personnel')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="personnel">
+          <i class="fas fa-users w-5 text-center text-primary"></i>
+          <span>人员管理</span>
+        </button>
+        <button onclick="navigateTo('cities')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="cities">
+          <i class="fas fa-city w-5 text-center text-primary"></i>
+          <span>城市管理</span>
+        </button>
+        <button onclick="navigateTo('invoice')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="invoice">
+          <i class="fas fa-file-invoice w-5 text-center text-primary"></i>
+          <span>发票OCR</span>
+        </button>
+        <button onclick="navigateTo('reports')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="reports">
+          <i class="fas fa-chart-pie w-5 text-center text-primary"></i>
+          <span>报表分析</span>
+        </button>
+        <button onclick="navigateTo('budget')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="budget">
+          <i class="fas fa-wallet w-5 text-center text-primary"></i>
+          <span>预算管理</span>
+        </button>
+        <button onclick="navigateTo('logs')" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="logs">
+          <i class="fas fa-history w-5 text-center text-primary"></i>
+          <span>操作日志</span>
+        </button>
+        <button onclick="navigateTo('settings')" id="mobileSettingsMenuBtn" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300" data-page="settings">
+          <i class="fas fa-cog w-5 text-center text-primary"></i>
+          <span>系统设置</span>
+        </button>
+        <button onclick="navigateTo('users')" id="mobileUsersMenuBtn" class="sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hidden" data-page="users">
+          <i class="fas fa-user-shield w-5 text-center text-primary"></i>
+          <span>用户管理</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="md:ml-64 mt-16 p-4 md:p-6 min-h-screen" id="mainContent">
+    <!-- Dashboard Page -->
+    <div id="page-dashboard" class="fade-in">
+      <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-800 dark:text-white">仪表盘</h2>
+          <p class="text-gray-500 dark:text-gray-400">欢迎使用熙悦禾健康管理系统</p>
+        </div>
+        <!-- Compact time filter -->
+        <div class="flex items-center gap-2 bg-white dark:bg-gray-800 rounded-full p-1 shadow-sm border border-gray-200 dark:border-gray-700">
+          <button onclick="setDashboardPeriod('today')" class="time-filter-btn" id="dashFilterToday">今日</button>
+          <button onclick="setDashboardPeriod('week')" class="time-filter-btn" id="dashFilterWeek">本周</button>
+          <button onclick="setDashboardPeriod('month')" class="time-filter-btn active" id="dashFilterMonth">本月</button>
+          <button onclick="setDashboardPeriod('quarter')" class="time-filter-btn" id="dashFilterQuarter">本季</button>
+          <button onclick="setDashboardPeriod('year')" class="time-filter-btn" id="dashFilterYear">本年</button>
+          <div class="w-px h-5 bg-gray-300 dark:bg-gray-600 mx-1"></div>
+          <input type="date" id="dashStartDate" class="text-sm bg-transparent border-none focus:ring-0 text-gray-700 dark:text-gray-300 w-28" onchange="setDashboardPeriod('custom')">
+          <span class="text-gray-400 text-sm">-</span>
+          <input type="date" id="dashEndDate" class="text-sm bg-transparent border-none focus:ring-0 text-gray-700 dark:text-gray-300 w-28" onchange="setDashboardPeriod('custom')">
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-gray-500 dark:text-gray-400">收入</p>
+              <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1" id="dashIncome">¥0.00</p>
+            </div>
+            <div class="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-xl flex items-center justify-center">
+              <i class="fas fa-arrow-up text-green-600 text-lg"></i>
+            </div>
+          </div>
+        </div>
+        <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-gray-500 dark:text-gray-400">支出</p>
+              <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1" id="dashExpense">¥0.00</p>
+            </div>
+            <div class="w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-xl flex items-center justify-center">
+              <i class="fas fa-arrow-down text-red-600 text-lg"></i>
+            </div>
+          </div>
+        </div>
+        <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-gray-500 dark:text-gray-400">结余</p>
+              <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1" id="dashBalance">¥0.00</p>
+            </div>
+            <div class="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-xl flex items-center justify-center">
+              <i class="fas fa-balance-scale text-primary text-lg"></i>
+            </div>
+          </div>
+        </div>
+        <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm text-gray-500 dark:text-gray-400">待审核</p>
+              <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1" id="dashPending">0</p>
+            </div>
+            <div class="w-12 h-12 bg-yellow-100 dark:bg-yellow-900/30 rounded-xl flex items-center justify-center">
+              <i class="fas fa-clock text-yellow-600 text-lg"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">收支趋势</h3>
+          <canvas id="trendChart" height="200"></canvas>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">收支结构</h3>
+          <canvas id="structureChart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accounting Page -->
+    <div id="page-accounting" class="hidden fade-in">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-white">智能记账</h2>
+        <p class="text-gray-500 dark:text-gray-400">快速记录收支账目</p>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <form id="accountingForm" onsubmit="saveRecord(event)">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">城市 <span class="text-red-500">*</span></label>
+              <select id="accCity" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+                <option value="">请选择城市</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">日期 <span class="text-red-500">*</span></label>
+              <input type="date" id="accDate" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">收支类型 <span class="text-red-500">*</span></label>
+              <select id="accType" required onchange="updateCategories()" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+                <option value="">请选择</option>
+                <option value="income">收入</option>
+                <option value="expense">支出</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">分类 <span class="text-red-500">*</span></label>
+              <select id="accCategory" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+                <option value="">请先选择收支类型</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">金额 <span class="text-red-500">*</span></label>
+              <input type="number" id="accAmount" required step="0.01" min="0" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入金额">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">关联人员</label>
+              <select id="accPerson" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+                <option value="">请选择人员</option>
+              </select>
+            </div>
+            <div class="md:col-span-2 lg:col-span-2">
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">事项说明</label>
+              <input type="text" id="accDescription" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入事项说明">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">经办人</label>
+              <input type="text" id="accOperator" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入经办人">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">发票号</label>
+              <input type="text" id="accInvoice" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入发票号">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">支付方式</label>
+              <select id="accPayment" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+                <option value="cash">现金</option>
+                <option value="wechat">微信支付</option>
+                <option value="alipay">支付宝</option>
+                <option value="bank">银行转账</option>
+                <option value="other">其他</option>
+              </select>
+            </div>
+          </div>
+          <!-- Image Upload Section -->
+          <div class="mt-6">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">附件图片</label>
+            <div class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-4 text-center" id="accDropZone"
+                 ondragover="event.preventDefault(); this.classList.add('border-primary', 'bg-primary-light', 'dark:bg-primary/10');"
+                 ondragleave="this.classList.remove('border-primary', 'bg-primary-light', 'dark:bg-primary/10');"
+                 ondrop="handleAccDrop(event)">
+              <i class="fas fa-cloud-upload-alt text-2xl text-gray-400 mb-2"></i>
+              <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">拖拽图片到此处，或点击上传</p>
+              <input type="file" id="accImages" accept="image/*" multiple class="hidden" onchange="handleAccImages(event)">
+              <button type="button" onclick="document.getElementById('accImages').click()" class="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark">
+                选择图片
+              </button>
+            </div>
+            <div id="accImagePreview" class="image-preview-grid mt-3 hidden"></div>
+          </div>
+          <div class="mt-6 flex gap-3">
+            <button type="submit" class="px-6 py-2.5 bg-primary hover:bg-primary-dark text-white font-medium rounded-lg transition-colors">
+              <i class="fas fa-save mr-2"></i>保存账目
+            </button>
+            <button type="button" onclick="resetAccountingForm()" class="px-6 py-2.5 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+              <i class="fas fa-undo mr-2"></i>重置
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Records Page -->
+    <div id="page-records" class="hidden fade-in">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-white">账目查询</h2>
+        <p class="text-gray-500 dark:text-gray-400">查询、筛选和管理所有账目记录</p>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 mb-4">
+        <div class="flex flex-wrap gap-3 items-end">
+          <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">快速筛选</label>
+            <div class="flex gap-2">
+              <button onclick="quickFilter('today')" class="px-3 py-1.5 text-xs bg-primary text-white rounded-lg">今日</button>
+              <button onclick="quickFilter('week')" class="px-3 py-1.5 text-xs bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600">本周</button>
+              <button onclick="quickFilter('month')" class="px-3 py-1.5 text-xs bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600">本月</button>
+              <button onclick="quickFilter('all')" class="px-3 py-1.5 text-xs bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600">全部</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">开始日期</label>
+            <input type="date" id="filterStartDate" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-800 dark:text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">结束日期</label>
+            <input type="date" id="filterEndDate" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-800 dark:text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">城市</label>
+            <select id="filterCity" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-800 dark:text-white">
+              <option value="">全部城市</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">类型</label>
+            <select id="filterType" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-800 dark:text-white">
+              <option value="">全部</option>
+              <option value="income">收入</option>
+              <option value="expense">支出</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">状态</label>
+            <select id="filterStatus" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-800 dark:text-white">
+              <option value="">全部</option>
+              <option value="pending">待审核</option>
+              <option value="approved">已通过</option>
+              <option value="rejected">已驳回</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">关键词</label>
+            <input type="text" id="filterKeyword" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-sm text-gray-800 dark:text-white" placeholder="搜索事项、人员...">
+          </div>
+          <div class="flex gap-2">
+            <button onclick="applyFilters()" class="px-4 py-1.5 bg-primary text-white text-sm rounded-lg hover:bg-primary-dark">
+              <i class="fas fa-search mr-1"></i>查询
+            </button>
+            <button onclick="exportToExcel()" class="px-4 py-1.5 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700">
+              <i class="fas fa-file-excel mr-1"></i>导出
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+              <tr>
+                <th class="px-4 py-3"><input type="checkbox" id="selectAll" onchange="toggleSelectAll()"></th>
+                <th class="px-4 py-3">日期</th>
+                <th class="px-4 py-3">城市</th>
+                <th class="px-4 py-3">类型</th>
+                <th class="px-4 py-3">分类</th>
+                <th class="px-4 py-3">金额</th>
+                <th class="px-4 py-3">人员</th>
+                <th class="px-4 py-3">事项</th>
+                <th class="px-4 py-3">经办人</th>
+                <th class="px-4 py-3">状态</th>
+                <th class="px-4 py-3">附件</th>
+                <th class="px-4 py-3">操作</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTableBody" class="divide-y divide-gray-200 dark:divide-gray-700">
+              <!-- Dynamic content -->
+            </tbody>
+          </table>
+        </div>
+        <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+          <div class="text-sm text-gray-500 dark:text-gray-400">
+            共 <span id="recordsCount">0</span> 条记录
+          </div>
+          <div class="flex gap-2" id="recordsPagination">
+            <!-- Pagination -->
+          </div>
+        </div>
+      </div>
+      <div class="mt-4 flex gap-2" id="batchActions" style="display:none;">
+        <button onclick="batchApprove()" class="px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700">
+          <i class="fas fa-check mr-1"></i>批量通过
+        </button>
+        <button onclick="batchReject()" class="px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700">
+          <i class="fas fa-times mr-1"></i>批量驳回
+        </button>
+        <button onclick="batchDelete()" class="px-4 py-2 bg-gray-600 text-white text-sm rounded-lg hover:bg-gray-700">
+          <i class="fas fa-trash mr-1"></i>批量删除
+        </button>
+      </div>
+    </div>
+
+    <!-- Personnel Page -->
+    <div id="page-personnel" class="hidden fade-in">
+      <div class="mb-6 flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-800 dark:text-white">人员管理</h2>
+          <p class="text-gray-500 dark:text-gray-400">管理人员信息和分类</p>
+        </div>
+        <button onclick="showAddPersonModal()" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">
+          <i class="fas fa-plus mr-2"></i>添加人员
+        </button>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+              <tr>
+                <th class="px-4 py-3">姓名</th>
+                <th class="px-4 py-3">手机号</th>
+                <th class="px-4 py-3">所属城市</th>
+                <th class="px-4 py-3">类型</th>
+                <th class="px-4 py-3">状态</th>
+                <th class="px-4 py-3">添加时间</th>
+                <th class="px-4 py-3">操作</th>
+              </tr>
+            </thead>
+            <tbody id="personnelTableBody" class="divide-y divide-gray-200 dark:divide-gray-700">
+              <!-- Dynamic content -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cities Page -->
+    <div id="page-cities" class="hidden fade-in">
+      <div class="mb-6 flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-800 dark:text-white">城市管理</h2>
+          <p class="text-gray-500 dark:text-gray-400">管理各城市分公司</p>
+        </div>
+        <button onclick="showAddCityModal()" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">
+          <i class="fas fa-plus mr-2"></i>添加城市
+        </button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="citiesGrid">
+        <!-- Dynamic content -->
+      </div>
+    </div>
+
+    <!-- Invoice OCR Page -->
+    <div id="page-invoice" class="hidden fade-in">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-white">发票OCR识别</h2>
+        <p class="text-gray-500 dark:text-gray-400">上传发票照片，自动识别信息（预留接口）</p>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">上传发票</h3>
+          <div class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-8 text-center" id="dropZone"
+               ondragover="event.preventDefault(); this.classList.add('border-primary', 'bg-primary-light', 'dark:bg-primary/10');"
+               ondragleave="this.classList.remove('border-primary', 'bg-primary-light', 'dark:bg-primary/10');"
+               ondrop="handleDrop(event)">
+            <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+            <p class="text-gray-600 dark:text-gray-400 mb-2">拖拽发票图片到此处，或点击上传</p>
+            <input type="file" id="invoiceFile" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+            <button onclick="document.getElementById('invoiceFile').click()" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">
+              选择文件
+            </button>
+          </div>
+          <div id="invoicePreview" class="mt-4 hidden">
+            <img id="previewImage" class="max-w-full h-auto rounded-lg border border-gray-200 dark:border-gray-700">
+          </div>
+          <button onclick="simulateOCR()" id="ocrBtn" class="mt-4 w-full px-4 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark hidden">
+            <i class="fas fa-magic mr-2"></i>识别发票信息
+          </button>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">识别结果</h3>
+          <div id="ocrResult" class="space-y-4">
+            <div class="text-center text-gray-500 dark:text-gray-400 py-8">
+              <i class="fas fa-file-invoice text-4xl mb-4"></i>
+              <p>请上传发票图片进行识别</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reports Page -->
+    <div id="page-reports" class="hidden fade-in">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-white">报表分析</h2>
+        <p class="text-gray-500 dark:text-gray-400">多维度数据分析与可视化</p>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">收支趋势图</h3>
+          <canvas id="reportTrendChart" height="250"></canvas>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">收支结构饼图</h3>
+          <canvas id="reportPieChart" height="250"></canvas>
+        </div>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 mb-6">
+        <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">城市对比柱状图</h3>
+        <canvas id="reportCityChart" height="200"></canvas>
+      </div>
+    </div>
+
+    <!-- Budget Page -->
+    <div id="page-budget" class="hidden fade-in">
+      <div class="mb-6 flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-800 dark:text-white">预算管理</h2>
+          <p class="text-gray-500 dark:text-gray-400">设置预算并实时跟踪执行情况</p>
+        </div>
+        <button onclick="showAddBudgetModal()" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">
+          <i class="fas fa-plus mr-2"></i>设置预算
+        </button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="budgetCards">
+        <!-- Dynamic content -->
+      </div>
+    </div>
+
+    <!-- Logs Page -->
+    <div id="page-logs" class="hidden fade-in">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-white">操作日志</h2>
+        <p class="text-gray-500 dark:text-gray-400">查看系统操作记录</p>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+              <tr>
+                <th class="px-4 py-3">时间</th>
+                <th class="px-4 py-3">用户</th>
+                <th class="px-4 py-3">操作</th>
+                <th class="px-4 py-3">详情</th>
+                <th class="px-4 py-3">IP地址</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody" class="divide-y divide-gray-200 dark:divide-gray-700">
+              <!-- Dynamic content -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Page -->
+    <div id="page-settings" class="hidden fade-in">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-800 dark:text-white">系统设置</h2>
+        <p class="text-gray-500 dark:text-gray-400">配置系统参数和个性化选项</p>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">公司信息</h3>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">公司名称</label>
+              <input type="text" id="settingCompanyName" value="熙悦禾健康管理有限公司" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">联系电话</label>
+              <input type="text" id="settingCompanyPhone" value="400-888-8888" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">公司地址</label>
+              <input type="text" id="settingCompanyAddress" value="深圳市南山区科技园" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            </div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">分类自定义</h3>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">收入分类（用逗号分隔）</label>
+              <textarea id="settingIncomeCategories" rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white"></textarea>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">支出分类（用逗号分隔）</label>
+              <textarea id="settingExpenseCategories" rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">数据安全</h3>
+          <div class="space-y-3">
+            <button onclick="backupData()" class="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark text-left">
+              <i class="fas fa-download mr-2"></i>备份数据到本地
+            </button>
+            <button onclick="document.getElementById('importFile').click()" class="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-left">
+              <i class="fas fa-upload mr-2"></i>从文件导入数据
+            </button>
+            <input type="file" id="importFile" class="hidden" accept=".json" onchange="importData(event)">
+            <button onclick="clearAllData()" class="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-left">
+              <i class="fas fa-trash mr-2"></i>清空所有数据
+            </button>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">系统参数</h3>
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-gray-700 dark:text-gray-300">深色模式</span>
+              <button onclick="toggleDarkMode()" class="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-200 dark:bg-primary transition-colors">
+                <span id="darkModeToggle" class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1 dark:translate-x-6"></span>
+              </button>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">每页显示条数</label>
+              <select id="settingPageSize" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+                <option value="10">10条</option>
+                <option value="20" selected>20条</option>
+                <option value="50">50条</option>
+                <option value="100">100条</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-6">
+        <button onclick="saveSettings()" class="px-6 py-2.5 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark">
+          <i class="fas fa-save mr-2"></i>保存设置
+        </button>
+      </div>
+    </div>
+
+    <!-- Users Management Page (Super Admin Only) -->
+    <div id="page-users" class="hidden fade-in">
+      <div class="mb-6 flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-800 dark:text-white">用户管理</h2>
+          <p class="text-gray-500 dark:text-gray-400">管理系统用户账号、权限和密码</p>
+        </div>
+        <button onclick="showAddUserModal()" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">
+          <i class="fas fa-plus mr-2"></i>添加用户
+        </button>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+              <tr>
+                <th class="px-4 py-3">姓名</th>
+                <th class="px-4 py-3">手机号</th>
+                <th class="px-4 py-3">角色</th>
+                <th class="px-4 py-3">所属城市</th>
+                <th class="px-4 py-3">添加时间</th>
+                <th class="px-4 py-3">操作</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody" class="divide-y divide-gray-200 dark:divide-gray-700">
+              <!-- Dynamic content -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Add/Edit Person Modal -->
+<div id="personModal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal bg-black/50">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md mx-4 p-6 fade-in">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-semibold text-gray-800 dark:text-white" id="personModalTitle">添加人员</h3>
+      <button onclick="closeModal('personModal')" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form id="personForm" onsubmit="savePerson(event)">
+      <input type="hidden" id="personId">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">姓名 <span class="text-red-500">*</span></label>
+          <input type="text" id="personName" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">手机号</label>
+          <input type="tel" id="personPhone" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">所属城市 <span class="text-red-500">*</span></label>
+          <select id="personCity" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            <option value="">请选择城市</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">人员类型 <span class="text-red-500">*</span></label>
+          <select id="personType" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            <option value="">请选择类型</option>
+            <option value="student">学员</option>
+            <option value="captain">队长</option>
+            <option value="customer_service">客服</option>
+            <option value="parttime_recruiter">兼职招聘员</option>
+            <option value="fulltime_staff">全职员工</option>
+            <option value="other">其他</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">状态</label>
+          <select id="personStatus" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            <option value="active">在职</option>
+            <option value="inactive">离职</option>
+          </select>
+        </div>
+      </div>
+      <div class="mt-6 flex gap-3">
+        <button type="submit" class="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">保存</button>
+        <button type="button" onclick="closeModal('personModal')" class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add/Edit City Modal -->
+<div id="cityModal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal bg-black/50">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md mx-4 p-6 fade-in">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-semibold text-gray-800 dark:text-white" id="cityModalTitle">添加城市</h3>
+      <button onclick="closeModal('cityModal')" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form id="cityForm" onsubmit="saveCity(event)">
+      <input type="hidden" id="editCityId">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">城市名称 <span class="text-red-500">*</span></label>
+          <input type="text" id="cityName" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="如：广州分公司">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">城市代码</label>
+          <input type="text" id="cityCode" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="如：GZ">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">负责人</label>
+          <input type="text" id="cityManager" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入负责人姓名">
+        </div>
+      </div>
+      <div class="mt-6 flex gap-3">
+        <button type="submit" class="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">保存</button>
+        <button type="button" onclick="closeModal('cityModal')" class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add/Edit User Modal -->
+<div id="userModal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal bg-black/50">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md mx-4 p-6 fade-in">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-semibold text-gray-800 dark:text-white" id="userModalTitle">添加用户</h3>
+      <button onclick="closeModal('userModal')" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form id="userForm" onsubmit="saveUser(event)">
+      <input type="hidden" id="editUserId">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">姓名 <span class="text-red-500">*</span></label>
+          <input type="text" id="userEditName" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">手机号 <span class="text-red-500">*</span></label>
+          <input type="tel" id="userEditPhone" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">密码 <span class="text-red-500" id="passwordRequired">*</span></label>
+          <input type="password" id="userEditPassword" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="留空则不修改">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">角色 <span class="text-red-500">*</span></label>
+          <select id="userEditRole" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            <option value="super_admin">超级管理员</option>
+            <option value="city_admin">城市管理员</option>
+            <option value="finance">财务人员</option>
+            <option value="staff">普通员工</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">所属城市</label>
+          <select id="userEditCity" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            <option value="all">全部城市</option>
+          </select>
+        </div>
+      </div>
+      <div class="mt-6 flex gap-3">
+        <button type="submit" class="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">保存</button>
+        <button type="button" onclick="closeModal('userModal')" class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Budget Modal -->
+<div id="budgetModal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal bg-black/50">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md mx-4 p-6 fade-in">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="budgetModalTitle" class="text-lg font-semibold text-gray-800 dark:text-white">设置预算</h3>
+      <button onclick="closeModal('budgetModal')" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form id="budgetForm" onsubmit="saveBudget(event)">
+      <input type="hidden" id="budgetId" value="">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">预算名称 <span class="text-red-500">*</span></label>
+          <input type="text" id="budgetName" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="如：2024年1月运营预算">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">所属城市 <span class="text-red-500">*</span></label>
+          <select id="budgetCity" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            <option value="">请选择城市</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">分类 <span class="text-red-500">*</span></label>
+          <select id="budgetCategory" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            <option value="">请选择分类</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">预算金额 <span class="text-red-500">*</span></label>
+          <input type="number" id="budgetAmount" required step="0.01" min="0" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white" placeholder="请输入预算金额">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">预算周期</label>
+          <select id="budgetPeriod" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white">
+            <option value="monthly">月度</option>
+            <option value="quarterly">季度</option>
+            <option value="yearly">年度</option>
+          </select>
+        </div>
+      </div>
+      <div class="mt-6 flex gap-3">
+        <button type="submit" class="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark">保存</button>
+        <button type="button" onclick="closeModal('budgetModal')" class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Toast Notification -->
+<div id="toast" class="hidden fixed bottom-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg text-white font-medium fade-in transform transition-all">
+  <span id="toastMessage"></span>
+</div>
+
+<script>
+// ==================== Data Layer ====================
+const DB = {
+  users: 'users',
+  cities: 'cities',
+  personnel: 'personnel',
+  records: 'records',
+  budgets: 'budgets',
+  logs: 'logs',
+  settings: 'settings',
+  currentUser: 'xyh_currentUser',
+  currentCity: 'xyh_currentCity'
+};
+
+// ==================== Data Layer: Supabase as Source of Truth ====================
+// CRITICAL: All data operations go to Supabase FIRST, then update localStorage cache
+
+// Synchronous version - reads from localStorage cache only (for UI that can't await)
+function getDataSync(table) {
+  const key = table.startsWith('xyh_') ? table : 'xyh_' + table;
+  try {
+    const data = JSON.parse(localStorage.getItem(key));
+    if (!data) return table === 'settings' || table === 'xyh_settings' ? {} : [];
+    // If settings was stored as array [obj], return the object
+    if (Array.isArray(data) && data.length === 1 && (table === 'settings' || table === 'xyh_settings')) return data[0];
+    return data;
+  } catch { return table === 'settings' || table === 'xyh_settings' ? {} : []; }
+}
+
+// Save data: update Supabase FIRST, then update localStorage cache
+function saveData(table, data) {
+  const key = table.startsWith('xyh_') ? table : 'xyh_' + table;
+  localStorage.setItem(key, JSON.stringify(data));
+  // Sync to Supabase (full sync with deletion handling)
+  syncToSupabase(table, data);
+}
+
+// Full sync to Supabase: upsert existing + delete removed
+function syncToSupabase(table, data) {
+  if (!supabase) return;
+  const actualTable = table.startsWith('xyh_') ? table.replace('xyh_', '') : table;
+  if (['currentUser', 'currentCity'].includes(actualTable)) return;
+
+  (async () => {
+    try {
+      // Handle non-array data (e.g. settings is a single object)
+      if (!Array.isArray(data)) {
+        data = [data];
+      }
+      if (Array.isArray(data)) {
+        // 1. Get all remote IDs
+        const { data: remoteData, error: fetchError } = await supabase.from(actualTable).select('id');
+        if (fetchError) { console.warn('Supabase fetch error:', fetchError); return; }
+        const remoteIds = new Set((remoteData || []).map(r => r.id));
+        const localIds = new Set(data.map(item => item.id).filter(Boolean));
+
+        // 2. Delete records that exist remotely but not locally
+        const idsToDelete = [...remoteIds].filter(id => !localIds.has(id));
+        if (idsToDelete.length > 0) {
+          for (const id of idsToDelete) {
+            await supabase.from(actualTable).delete().eq('id', id);
+          }
+        }
+
+        // 3. Upsert local records
+        if (data.length > 0) {
+          if (actualTable === 'settings') {
+            const settingsObj = data[0] || data;
+            await supabase.from(actualTable).upsert({
+              id: settingsObj.id || 'default',
+              company_name: settingsObj.company_name || settingsObj.companyName,
+              company_phone: settingsObj.company_phone || settingsObj.companyPhone,
+              company_address: settingsObj.company_address || settingsObj.companyAddress,
+              income_categories: settingsObj.income_categories || settingsObj.incomeCategories,
+              expense_categories: settingsObj.expense_categories || settingsObj.expenseCategories,
+              page_size: settingsObj.page_size || settingsObj.pageSize,
+              dark_mode: settingsObj.dark_mode || settingsObj.darkMode
+            });
+          } else {
+            const converted = data.map(item => convertToSnakeCase(item));
+            await supabase.from(actualTable).upsert(converted);
+          }
+        }
+      }
+    } catch(e) {
+      console.warn('Supabase sync error for', actualTable, e);
+    }
+  })();
+}
+
+// Convert camelCase object keys to snake_case for Supabase
+function convertToSnakeCase(obj) {
+  const result = {};
+  for (const [key, value] of Object.entries(obj)) {
+    let snakeKey = key.replace(/[A-Z]/g, letter => '_' + letter.toLowerCase());
+    if (snakeKey.startsWith('_')) snakeKey = snakeKey.substring(1);
+    if (snakeKey === 'images' && Array.isArray(value)) {
+      result[snakeKey] = JSON.stringify(value);
+    } else {
+      result[snakeKey] = value;
+    }
+  }
+  return result;
+}
+
+// Convert snake_case object keys to camelCase from Supabase
+function convertToCamelCase(obj) {
+  const result = {};
+  for (const [key, value] of Object.entries(obj)) {
+    const camelKey = key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+    if (camelKey === 'images' && typeof value === 'string') {
+      try { result[camelKey] = JSON.parse(value); } catch { result[camelKey] = value; }
+    } else {
+      result[camelKey] = value;
+    }
+  }
+  return result;
+}
+
+// Alias for saveData
+function setData(table, data) {
+  saveData(table, data);
+}
+
+// ==================== Supabase Data Functions ====================
+// CRITICAL: getData ALWAYS fetches from Supabase first, then updates localStorage
+async function getData(table) {
+  const isSettings = (table === 'settings');
+  // If Supabase is available, ALWAYS fetch from Supabase first
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.from(table).select('*');
+      if (!error && data) {
+        if (isSettings && data.length > 0) {
+          const converted = convertToCamelCase(data[0]);
+          localStorage.setItem('xyh_' + table, JSON.stringify(converted));
+          return converted;
+        }
+        const converted = data.map(item => convertToCamelCase(item));
+        localStorage.setItem('xyh_' + table, JSON.stringify(converted));
+        return converted;
+      }
+    } catch(e) {
+      console.warn('Supabase fetch error:', e);
+    }
+  }
+  // Fallback to localStorage
+  const cached = JSON.parse(localStorage.getItem('xyh_' + table) || 'null');
+  if (isSettings) return cached || {};
+  return cached || [];
+}
+
+async function insertData(table, item) {
+  if (!supabase) {
+    const data = JSON.parse(localStorage.getItem('xyh_' + table) || '[]');
+    item.id = Date.now().toString();
+    item.created_at = new Date().toISOString();
+    data.push(item);
+    localStorage.setItem('xyh_' + table, JSON.stringify(data));
+    return item;
+  }
+  const { data, error } = await supabase.from(table).insert([item]).select();
+  if (error) { console.error('Insert error:', error); throw error; }
+  return data[0];
+}
+
+async function updateData(table, id, updates) {
+  if (!supabase) {
+    const data = JSON.parse(localStorage.getItem('xyh_' + table) || '[]');
+    const idx = data.findIndex(i => i.id === id);
+    if (idx >= 0) { data[idx] = { ...data[idx], ...updates }; localStorage.setItem('xyh_' + table, JSON.stringify(data)); }
+    return data[idx];
+  }
+  const { data, error } = await supabase.from(table).update(updates).eq('id', id).select();
+  if (error) throw error;
+  return data[0];
+}
+
+async function deleteData(table, id) {
+  if (!supabase) {
+    const data = JSON.parse(localStorage.getItem('xyh_' + table) || '[]');
+    const filtered = data.filter(i => i.id !== id);
+    localStorage.setItem('xyh_' + table, JSON.stringify(filtered));
+    return true;
+  }
+  const { error } = await supabase.from(table).delete().eq('id', id);
+  if (error) throw error;
+  return true;
+}
+
+function setupRealtimeSubscriptions() {
+  if (!supabase) return;
+  const tables = ['records', 'cities', 'personnel', 'users', 'budgets', 'settings'];
+  tables.forEach(table => {
+    supabase.channel(table + '_changes').on('postgres_changes', { event: '*', schema: 'public', table: table }, (payload) => {
+      console.log(table + ' changed:', payload);
+      refreshCurrentPage();
+    }).subscribe();
+  });
+}
+
+function refreshCurrentPage() {
+  if (currentPage === 'dashboard') renderDashboard();
+  else if (currentPage === 'accounting') initAccountingPage();
+  else if (currentPage === 'records') renderRecords();
+  else if (currentPage === 'personnel') renderPersonnel();
+  else if (currentPage === 'cities') renderCities();
+  else if (currentPage === 'budgets') renderBudgets();
+  else if (currentPage === 'users') renderUsers();
+  else if (currentPage === 'reports') renderReports();
+}
+
+
+const DEFAULT_CATEGORIES = {
+  income: ['服务费', '培训费', '咨询费', '产品销售收入', '政府补贴', '投资收益', '其他收入'],
+  expense: ['人员工资', '社保公积金', '办公租金', '水电费', '差旅费', '招待费', '培训费', '市场推广费', '设备采购', '耗材采购', '交通费', '通讯费', '福利费', '税费', '其他支出']
+};
+
+const ROLE_NAMES = {
+  super_admin: '超级管理员',
+  city_admin: '城市管理员',
+  finance: '财务人员',
+  staff: '普通员工'
+};
+
+const PERSON_TYPE_NAMES = {
+  student: '学员',
+  captain: '队长',
+  customer_service: '客服',
+  parttime_recruiter: '兼职招聘员',
+  fulltime_staff: '全职员工',
+  other: '其他'
+};
+
+const STATUS_NAMES = {
+  pending: '待审核',
+  approved: '已通过',
+  rejected: '已驳回'
+};
+
+let currentUser = null;
+let currentPage = 'dashboard';
+let charts = {};
+let selectedRecords = new Set();
+let dashboardPeriod = 'month';
+let accUploadedImages = [];
+
+// ==================== Data Access Control ====================
+function filterByCity(data, cityField = 'city') {
+  if (!currentUser) return [];
+  if (currentUser.role === 'super_admin' || currentUser.city === 'all') return data;
+  return data.filter(item => item[cityField] === currentUser.city || item[cityField] === 'all');
+}
+
+function canAccessCity(cityId) {
+  if (!currentUser) return false;
+  if (currentUser.role === 'super_admin' || currentUser.city === 'all') return true;
+  return cityId === currentUser.city;
+}
+
+// ==================== Initialization ====================
+async function init() {
+  try {
+    initSupabase();
+    await initData();
+  } catch(e) {
+    console.error('Init error:', e);
+  }
+  initDarkMode();
+  updateChartTheme();
+  checkLogin();
+  setupEventListeners();
+}
+
+async function loadSettings() {
+  // Settings are loaded from localStorage by initData, no extra action needed
+  // This function exists for compatibility
+}
+
+async function initData() {
+  // CRITICAL: If Supabase is connected, ALWAYS fetch from Supabase first
+  // This ensures multi-device sync works correctly
+  if (supabase) {
+    try {
+      const tables = ['users', 'cities', 'personnel', 'records', 'budgets', 'settings'];
+      for (const table of tables) {
+        try {
+          const { data, error } = await supabase.from(table).select('*');
+          if (!error && data && data.length > 0) {
+            if (table === 'settings') {
+              // Settings is a single object, not an array
+              const converted = convertToCamelCase(data[0]);
+              localStorage.setItem('xyh_' + table, JSON.stringify(converted));
+            } else {
+              const converted = data.map(item => convertToCamelCase(item));
+              localStorage.setItem('xyh_' + table, JSON.stringify(converted));
+            }
+          } else if (!error && data && data.length === 0) {
+            if (table === 'settings') {
+              localStorage.setItem('xyh_' + table, '{}');
+            } else {
+              localStorage.setItem('xyh_' + table, '[]');
+            }
+          }
+        } catch(tableErr) {
+          console.warn('Supabase fetch error for', table, tableErr);
+        }
+      }
+    } catch(e) {
+      console.warn('Supabase init fetch error:', e);
+    }
+  }
+
+  // Only create defaults if BOTH Supabase AND localStorage are empty
+  if (!localStorage.getItem('xyh_users')) {
+    const defaultUsers = [
+      { id: '1', name: '超级管理员', phone: '13800000000', password: 'admin', role: 'super_admin', city: 'all', created_at: new Date().toISOString() },
+      { id: '2', name: '深圳管理员', phone: '13800000001', password: 'admin', role: 'city_admin', city: 'sz', created_at: new Date().toISOString() },
+      { id: '3', name: '财务人员', phone: '13800000002', password: 'admin', role: 'finance', city: 'all', created_at: new Date().toISOString() },
+      { id: '4', name: '普通员工', phone: '13800000003', password: 'admin', role: 'staff', city: 'sz', created_at: new Date().toISOString() }
+    ];
+    localStorage.setItem('xyh_users', JSON.stringify(defaultUsers));
+    if (supabase) {
+      try { await supabase.from('users').upsert(defaultUsers); } catch(e) { console.warn('Supabase users upsert failed:', e); }
+    }
+  }
+
+  if (!localStorage.getItem('xyh_cities')) {
+    const defaultCities = [
+      { id: 'sz', name: '深圳总公司', code: 'SZ', manager: '张总', created_at: new Date().toISOString() },
+      { id: 'dg', name: '东莞分公司', code: 'DG', manager: '李经理', created_at: new Date().toISOString() }
+    ];
+    localStorage.setItem('xyh_cities', JSON.stringify(defaultCities));
+    if (supabase) {
+      try { await supabase.from('cities').upsert(defaultCities); } catch(e) { console.warn('Supabase cities upsert failed:', e); }
+    }
+  }
+
+  if (!localStorage.getItem('xyh_personnel')) {
+    const defaultPersonnel = [
+      { id: '1', name: '张三', phone: '13800138001', city_id: 'sz', type: 'fulltime_staff', status: 'active', created_at: new Date().toISOString() },
+      { id: '2', name: '李四', phone: '13800138002', city_id: 'sz', type: 'captain', status: 'active', created_at: new Date().toISOString() },
+      { id: '3', name: '王五', phone: '13800138003', city_id: 'dg', type: 'customer_service', status: 'active', created_at: new Date().toISOString() },
+      { id: '4', name: '赵六', phone: '13800138004', city_id: 'dg', type: 'student', status: 'active', created_at: new Date().toISOString() }
+    ];
+    localStorage.setItem('xyh_personnel', JSON.stringify(defaultPersonnel));
+    if (supabase) {
+      try { await supabase.from('personnel').upsert(defaultPersonnel); } catch(e) { console.warn('Supabase personnel upsert failed:', e); }
+    }
+  }
+
+  if (!localStorage.getItem('xyh_records')) {
+    localStorage.setItem('xyh_records', '[]');
+  }
+
+  if (!localStorage.getItem('xyh_budgets')) {
+    localStorage.setItem('xyh_budgets', '[]');
+  }
+
+  if (!localStorage.getItem('xyh_logs')) {
+    localStorage.setItem('xyh_logs', '[]');
+  }
+
+  if (!localStorage.getItem('xyh_settings')) {
+    const defaultSettings = {
+      companyName: '熙悦禾健康管理有限公司',
+      companyPhone: '400-888-8888',
+      companyAddress: '深圳市南山区科技园',
+      incomeCategories: DEFAULT_CATEGORIES.income.join(','),
+      expenseCategories: DEFAULT_CATEGORIES.expense.join(','),
+      pageSize: 20,
+      darkMode: false
+    };
+    localStorage.setItem('xyh_settings', JSON.stringify(defaultSettings));
+  }
+
+  // 同步现有用户到人员管理（单向：用户→人员）
+  const users = getDataSync('users');
+  let personnel = getDataSync('personnel');
+  let personnelChanged = false;
+  for (const user of users) {
+    if (!personnel.find(p => p.phone === user.phone)) {
+      personnel.push({
+        id: 'person_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+        name: user.name,
+        phone: user.phone,
+        city: user.city || 'all',
+        type: 'fulltime_staff',
+        status: 'active',
+        createdAt: new Date().toISOString()
+      });
+      personnelChanged = true;
+    }
+  }
+  if (personnelChanged) {
+    setData(DB.personnel, personnel);
+  }
+}
+
+function generateDemoRecords() {
+  const records = [];
+  const cities = ['sz', 'dg'];
+  const types = ['income', 'expense'];
+  const incomeCats = DEFAULT_CATEGORIES.income;
+  const expenseCats = DEFAULT_CATEGORIES.expense;
+  const now = new Date();
+
+  for (let i = 0; i < 50; i++) {
+    const date = new Date(now);
+    date.setDate(date.getDate() - Math.floor(Math.random() * 90));
+    const type = types[Math.floor(Math.random() * types.length)];
+    const category = type === 'income' ? incomeCats[Math.floor(Math.random() * incomeCats.length)] : expenseCats[Math.floor(Math.random() * expenseCats.length)];
+    const amount = type === 'income' ? Math.random() * 10000 + 1000 : Math.random() * 5000 + 500;
+    const statuses = ['pending', 'approved', 'approved', 'approved', 'rejected'];
+
+    records.push({
+      id: 'rec_' + Date.now() + '_' + i,
+      city: cities[Math.floor(Math.random() * cities.length)],
+      date: date.toISOString().split('T')[0],
+      type: type,
+      category: category,
+      amount: parseFloat(amount.toFixed(2)),
+      person: ['张三', '李四', '王五', '赵六', ''][Math.floor(Math.random() * 5)],
+      description: '演示数据-' + category,
+      operator: '超级管理员',
+      invoice: Math.random() > 0.7 ? 'FP' + Math.floor(Math.random() * 1000000) : '',
+      payment: ['cash', 'wechat', 'alipay', 'bank'][Math.floor(Math.random() * 4)],
+      status: statuses[Math.floor(Math.random() * statuses.length)],
+      images: [],
+      createdBy: '1',
+      createdAt: date.toISOString()
+    });
+  }
+
+  return records.sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
+// Removed old getData/setData
+
+function addLog(action, detail) {
+  const logs = getDataSync('logs');
+  logs.unshift({
+    id: 'log_' + Date.now(),
+    time: new Date().toISOString(),
+    user: currentUser ? currentUser.name : '未知用户',
+    action: action,
+    detail: detail,
+    ip: '127.0.0.1'
+  });
+  if (logs.length > 1000) logs.length = 1000;
+  setData(DB.logs, logs);
+}
+
+// ==================== Auth ====================
+function checkLogin() {
+  const saved = localStorage.getItem(DB.currentUser);
+  if (saved) {
+    currentUser = JSON.parse(saved);
+    showMainApp();
+  } else {
+    showLoginScreen();
+  }
+}
+
+function showLoginScreen() {
+  const ls = document.getElementById('loginScreen');
+  const ma = document.getElementById('mainApp');
+  if (ls) ls.classList.remove('hidden');
+  if (ma) ma.classList.add('hidden');
+}
+
+function showMainApp() {
+  const ls = document.getElementById('loginScreen');
+  const ma = document.getElementById('mainApp');
+  if (ls) ls.classList.add('hidden');
+  if (ma) ma.classList.remove('hidden');
+  try { updateUserInfo(); } catch(e) { console.error('updateUserInfo error:', e); }
+  try { updateMenuVisibility(); } catch(e) { console.error('updateMenuVisibility error:', e); }
+  try { loadCitySelects(); } catch(e) { console.error('loadCitySelects error:', e); }
+  navigateTo('dashboard');
+}
+
+function updateMenuVisibility() {
+  const isSuperAdmin = currentUser && currentUser.role === 'super_admin';
+  const settingsBtn = document.getElementById('settingsMenuBtn');
+  const usersBtn = document.getElementById('usersMenuBtn');
+  const mobileSettingsBtn = document.getElementById('mobileSettingsMenuBtn');
+  const mobileUsersBtn = document.getElementById('mobileUsersMenuBtn');
+  
+  if (settingsBtn) {
+    settingsBtn.classList.toggle('hidden', !isSuperAdmin);
+  }
+  if (usersBtn) {
+    usersBtn.classList.toggle('hidden', !isSuperAdmin);
+  }
+  if (mobileSettingsBtn) {
+    mobileSettingsBtn.classList.toggle('hidden', !isSuperAdmin);
+  }
+  if (mobileUsersBtn) {
+    mobileUsersBtn.classList.toggle('hidden', !isSuperAdmin);
+  }
+}
+
+function showRegister() {
+  const lf = document.getElementById('loginForm');
+  const rf = document.getElementById('registerForm');
+  if (lf) lf.classList.add('hidden');
+  if (rf) rf.classList.remove('hidden');
+}
+
+function showLogin() {
+  const rf = document.getElementById('registerForm');
+  const lf = document.getElementById('loginForm');
+  if (rf) rf.classList.add('hidden');
+  if (lf) lf.classList.remove('hidden');
+}
+
+async function handleLogin() {
+  const phone = document.getElementById('loginPhone').value.trim();
+  const password = document.getElementById('loginPassword').value;
+
+  if (!phone || !password) {
+    showToast('请输入手机号和密码', 'error');
+    return;
+  }
+
+  try {
+    // Try Supabase first, fall back to localStorage
+    let users = getDataSync('users');
+    if (supabase) {
+      try {
+        const { data } = await supabase.from('users').select('*');
+        if (data && data.length > 0) {
+          users = data.map(u => convertToCamelCase(u));
+          // Update localStorage cache
+          localStorage.setItem('xyh_users', JSON.stringify(users));
+        }
+      } catch(e) { /* use localStorage */ }
+    }
+    const user = users.find(u => u.phone === phone && u.password === password);
+
+    if (user) {
+      currentUser = user;
+      localStorage.setItem(DB.currentUser, JSON.stringify(user));
+      showMainApp();
+      showToast('登录成功', 'success');
+      try { addLog('登录', '用户 ' + user.name + ' 登录系统'); } catch(e) { console.warn('Log error:', e); }
+    } else {
+      showToast('手机号或密码错误', 'error');
+    }
+  } catch (error) {
+    console.error('Login error:', error);
+    showToast('登录失败，请检查网络连接', 'error');
+  }
+}
+
+function handleRegister() {
+  const name = document.getElementById('regName').value.trim();
+  const phone = document.getElementById('regPhone').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const password2 = document.getElementById('regPassword2').value;
+
+  if (!name || !phone || !password) {
+    showToast('请填写完整信息', 'error');
+    return;
+  }
+
+  if (password !== password2) {
+    showToast('两次输入的密码不一致', 'error');
+    return;
+  }
+
+  const users = getDataSync('users');
+  if (users.find(u => u.phone === phone)) {
+    showToast('该手机号已注册', 'error');
+    return;
+  }
+
+  const newUser = {
+    id: 'user_' + Date.now(),
+    name: name,
+    phone: phone,
+    password: password,
+    role: 'staff',
+    city: 'sz',
+    createdAt: new Date().toISOString()
+  };
+
+  users.push(newUser);
+  setData(DB.users, users);
+  addLog('注册', '新用户 ' + name + ' 注册成功');
+  showToast('注册成功，请登录', 'success');
+  showLogin();
+}
+
+function logout() {
+  addLog('退出登录', '用户 ' + (currentUser ? currentUser.name : '') + ' 退出系统');
+  currentUser = null;
+  localStorage.removeItem(DB.currentUser);
+  showLoginScreen();
+  showToast('已退出登录', 'info');
+}
+
+function updateUserInfo() {
+  if (!currentUser) return;
+  const el = (id) => document.getElementById(id);
+  if (el('userName')) el('userName').textContent = currentUser.name || '';
+  if (el('userAvatar')) el('userAvatar').textContent = (currentUser.name || 'U').charAt(0).toUpperCase();
+  if (el('menuUserName')) el('menuUserName').textContent = currentUser.name || '';
+  if (el('menuUserRole')) el('menuUserRole').textContent = ROLE_NAMES[currentUser.role] || currentUser.role || '';
+}
+
+function toggleUserMenu() {
+  const el = document.getElementById('userMenu');
+  if (el) el.classList.toggle('hidden');
+}
+
+// ==================== Navigation ====================
+function navigateTo(page) {
+  // Check permissions
+  if (page === 'settings' || page === 'users') {
+    if (!currentUser || currentUser.role !== 'super_admin') {
+      showToast('无权访问该页面', 'error');
+      return;
+    }
+  }
+
+  currentPage = page;
+
+  // Hide all pages
+  document.querySelectorAll('[id^="page-"]').forEach(el => el.classList.add('hidden'));
+
+  // Show target page
+  const target = document.getElementById('page-' + page);
+  if (target) target.classList.remove('hidden');
+
+  // Update sidebar active state
+  document.querySelectorAll('.sidebar-item').forEach(el => {
+    el.classList.remove('active');
+    if (el.dataset.page === page) el.classList.add('active');
+  });
+
+  // Close mobile sidebar (null-safe)
+  const mobileSidebar = document.getElementById('mobileSidebar');
+  if (mobileSidebar) mobileSidebar.classList.add('hidden');
+  const mobileSidebarOverlay = document.getElementById('mobileSidebarOverlay');
+  if (mobileSidebarOverlay) mobileSidebarOverlay.classList.add('hidden');
+
+  // Close user menu (null-safe)
+  const userMenu = document.getElementById('userMenu');
+  if (userMenu) userMenu.classList.add('hidden');
+
+  // Refresh page data
+  try { refreshPage(page); } catch(e) { console.error('refreshPage error for', page, e); }
+}
+
+function refreshPage(page) {
+  switch(page) {
+    case 'dashboard': renderDashboard(); break;
+    case 'accounting': initAccountingPage(); break;
+    case 'records': renderRecords(); break;
+    case 'personnel': renderPersonnel(); break;
+    case 'cities': renderCities(); break;
+    case 'reports': renderReports(); break;
+    case 'budget': renderBudgets(); break;
+    case 'logs': renderLogs(); break;
+    case 'settings': initSettings(); break;
+    case 'users': renderUsers(); break;
+  }
+}
+
+function toggleMobileSidebar() {
+  const sb = document.getElementById('mobileSidebar');
+  const ov = document.getElementById('mobileSidebarOverlay');
+  if (sb) sb.classList.toggle('hidden');
+  if (ov) ov.classList.toggle('hidden');
+}
+
+// ==================== Dashboard ====================
+function setDashboardPeriod(period) {
+  dashboardPeriod = period;
+  
+  // Update UI
+  document.querySelectorAll('.time-filter-btn').forEach(btn => btn.classList.remove('active'));
+  if (period !== 'custom') {
+    document.getElementById('dashFilter' + period.charAt(0).toUpperCase() + period.slice(1)).classList.add('active');
+  }
+  
+  const now = new Date();
+  let startDate, endDate;
+  
+  switch(period) {
+    case 'today':
+      startDate = endDate = now.toISOString().split('T')[0];
+      break;
+    case 'week':
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - now.getDay());
+      startDate = weekStart.toISOString().split('T')[0];
+      endDate = now.toISOString().split('T')[0];
+      break;
+    case 'month':
+      startDate = now.toISOString().substring(0, 7) + '-01';
+      endDate = now.toISOString().split('T')[0];
+      break;
+    case 'quarter':
+      const quarterStart = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
+      startDate = quarterStart.toISOString().split('T')[0];
+      endDate = now.toISOString().split('T')[0];
+      break;
+    case 'year':
+      startDate = now.getFullYear() + '-01-01';
+      endDate = now.toISOString().split('T')[0];
+      break;
+    case 'custom':
+      startDate = document.getElementById('dashStartDate').value;
+      endDate = document.getElementById('dashEndDate').value;
+      break;
+  }
+  
+  if (period !== 'custom') {
+    document.getElementById('dashStartDate').value = startDate;
+    document.getElementById('dashEndDate').value = endDate;
+  }
+  
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const records = filterByCity(getDataSync('records'), 'city');
+  const startDate = document.getElementById('dashStartDate').value;
+  const endDate = document.getElementById('dashEndDate').value;
+
+  let filteredRecords = records.filter(r => r.status === 'approved');
+
+  if (startDate) {
+    filteredRecords = filteredRecords.filter(r => r.date >= startDate);
+  }
+  if (endDate) {
+    filteredRecords = filteredRecords.filter(r => r.date <= endDate);
+  }
+
+  const income = filteredRecords.filter(r => r.type === 'income').reduce((sum, r) => sum + r.amount, 0);
+  const expense = filteredRecords.filter(r => r.type === 'expense').reduce((sum, r) => sum + r.amount, 0);
+  const pending = records.filter(r => r.status === 'pending').length;
+
+  document.getElementById('dashIncome').textContent = '¥' + income.toFixed(2);
+  document.getElementById('dashExpense').textContent = '¥' + expense.toFixed(2);
+  document.getElementById('dashBalance').textContent = '¥' + (income - expense).toFixed(2);
+  document.getElementById('dashPending').textContent = pending;
+
+  renderTrendChart();
+  renderStructureChart();
+}
+
+function renderTrendChart() {
+  const records = filterByCity(getDataSync('records'), 'city').filter(r => r.status === 'approved');
+  const startDate = document.getElementById('dashStartDate').value;
+  const endDate = document.getElementById('dashEndDate').value;
+
+  let filteredRecords = records;
+  if (startDate) filteredRecords = filteredRecords.filter(r => r.date >= startDate);
+  if (endDate) filteredRecords = filteredRecords.filter(r => r.date <= endDate);
+  
+  // Group by month
+  const monthData = {};
+  filteredRecords.forEach(r => {
+    const month = r.date.substring(0, 7);
+    if (!monthData[month]) monthData[month] = { income: 0, expense: 0 };
+    monthData[month][r.type] += r.amount;
+  });
+  
+  const sortedMonths = Object.keys(monthData).sort();
+  const incomeData = sortedMonths.map(m => monthData[m].income);
+  const expenseData = sortedMonths.map(m => monthData[m].expense);
+
+  const ctx = document.getElementById('trendChart');
+  if (!ctx) return;
+
+  if (charts.trend) charts.trend.destroy();
+  charts.trend = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: sortedMonths.map(m => m.substring(5) + '月'),
+      datasets: [
+        { label: '收入', data: incomeData, borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.4 },
+        { label: '支出', data: expenseData, borderColor: '#EF4444', backgroundColor: 'rgba(239,68,68,0.1)', fill: true, tension: 0.4 }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'top' } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+
+function renderStructureChart() {
+  const records = filterByCity(getDataSync('records'), 'city').filter(r => r.status === 'approved');
+  const startDate = document.getElementById('dashStartDate').value;
+  const endDate = document.getElementById('dashEndDate').value;
+
+  let filteredRecords = records;
+  if (startDate) filteredRecords = filteredRecords.filter(r => r.date >= startDate);
+  if (endDate) filteredRecords = filteredRecords.filter(r => r.date <= endDate);
+  
+  const income = filteredRecords.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+  const expense = filteredRecords.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+
+  const ctx = document.getElementById('structureChart');
+  if (!ctx) return;
+
+  if (charts.structure) charts.structure.destroy();
+  charts.structure = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['收入', '支出'],
+      datasets: [{
+        data: [income, expense],
+        backgroundColor: ['#10B981', '#EF4444'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+}
+
+// ==================== City Management ====================
+function loadCitySelects() {
+  let cities = JSON.parse(localStorage.getItem('xyh_cities') || '[]');
+  const selects = ['citySelect', 'citySelectMobile', 'accCity', 'filterCity', 'personCity', 'budgetCity', 'userEditCity'];
+
+  // Filter cities for non-super-admins
+  if (currentUser && currentUser.role !== 'super_admin' && currentUser.city !== 'all') {
+    cities = cities.filter(c => c.id === currentUser.city);
+  }
+
+  selects.forEach(selectId => {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+
+    const currentValue = select.value;
+    const hasAll = select.querySelector('option[value="all"]') !== null;
+
+    while (select.options.length > (hasAll ? 1 : 0)) {
+      select.remove(hasAll ? 1 : 0);
+    }
+
+    cities.forEach(city => {
+      const option = document.createElement('option');
+      option.value = city.id;
+      option.textContent = city.name;
+      select.appendChild(option);
+    });
+
+    if (currentValue) select.value = currentValue;
+  });
+}
+
+function changeCity() {
+  const cityId = document.getElementById('citySelect').value;
+  localStorage.setItem(DB.currentCity, cityId);
+  document.getElementById('citySelectMobile').value = cityId;
+  refreshPage(currentPage);
+}
+
+function changeCityMobile() {
+  const cityId = document.getElementById('citySelectMobile').value;
+  localStorage.setItem(DB.currentCity, cityId);
+  document.getElementById('citySelect').value = cityId;
+  refreshPage(currentPage);
+}
+
+function renderCities() {
+  const cities = filterByCity(getDataSync('cities'), 'id');
+  const grid = document.getElementById('citiesGrid');
+
+  grid.innerHTML = cities.map(city => `
+    <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="flex items-center justify-between mb-4">
+        <div class="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
+          <i class="fas fa-city text-primary text-xl"></i>
+        </div>
+        <span class="text-xs font-medium px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded-lg text-gray-600 dark:text-gray-400">${city.code}</span>
+      </div>
+      <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-1">${city.name}</h3>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">负责人：${city.manager || '未设置'}</p>
+      <div class="flex gap-2">
+        <button onclick="editCity('${city.id}')" class="flex-1 px-3 py-1.5 text-sm border border-primary text-primary rounded-lg hover:bg-primary-light dark:hover:bg-primary/10">
+          <i class="fas fa-edit mr-1"></i>编辑
+        </button>
+        <button onclick="deleteCity('${city.id}')" class="flex-1 px-3 py-1.5 text-sm border border-red-300 text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">
+          <i class="fas fa-trash mr-1"></i>删除
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showAddCityModal() {
+  document.getElementById('cityForm').reset();
+  document.getElementById('editCityId').value = '';
+  document.getElementById('cityModalTitle').textContent = '添加城市';
+  document.getElementById('cityModal').classList.remove('hidden');
+}
+
+function editCity(id) {
+  const cities = getDataSync('cities');
+  const city = cities.find(c => c.id === id);
+  if (!city) return;
+  
+  document.getElementById('editCityId').value = city.id;
+  document.getElementById('cityName').value = city.name;
+  document.getElementById('cityCode').value = city.code || '';
+  document.getElementById('cityManager').value = city.manager || '';
+  document.getElementById('cityModalTitle').textContent = '编辑城市';
+  document.getElementById('cityModal').classList.remove('hidden');
+}
+
+function saveCity(e) {
+  e.preventDefault();
+  const id = document.getElementById('editCityId').value;
+  const name = document.getElementById('cityName').value.trim();
+  const code = document.getElementById('cityCode').value.trim();
+  const manager = document.getElementById('cityManager').value.trim();
+
+  const cities = getDataSync('cities');
+  
+  if (id) {
+    // Edit existing city
+    const idx = cities.findIndex(c => c.id === id);
+    if (idx >= 0) {
+      cities[idx] = { ...cities[idx], name, code: code || name.substring(0, 2).toUpperCase(), manager };
+      addLog('编辑城市', '编辑城市：' + name);
+    }
+  } else {
+    // Add new city
+    cities.push({
+      id: 'city_' + Date.now(),
+      name: name,
+      code: code || name.substring(0, 2).toUpperCase(),
+      manager: manager,
+      createdAt: new Date().toISOString()
+    });
+    addLog('添加城市', '添加城市：' + name);
+  }
+
+  setData(DB.cities, cities);
+  closeModal('cityModal');
+  showToast(id ? '城市修改成功' : '城市添加成功', 'success');
+  loadCitySelects();
+  renderCities();
+}
+
+function deleteCity(id) {
+  if (!confirm('确定要删除该城市吗？相关数据将保留但无法按城市筛选。')) return;
+
+  let cities = getDataSync('cities');
+  cities = cities.filter(c => c.id !== id);
+  setData(DB.cities, cities);
+  addLog('删除城市', '删除城市ID：' + id);
+  showToast('城市已删除', 'success');
+  loadCitySelects();
+  renderCities();
+}
+
+// ==================== Personnel Management ====================
+function renderPersonnel() {
+  const personnel = filterByCity(getDataSync('personnel'), 'city');
+  const cities = getDataSync('cities');
+  const tbody = document.getElementById('personnelTableBody');
+
+  tbody.innerHTML = personnel.map(p => {
+    const city = cities.find(c => c.id === p.city);
+    return `
+      <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+        <td class="px-4 py-3 font-medium text-gray-800 dark:text-white">${p.name}</td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${p.phone || '-'}</td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${city ? city.name : p.city}</td>
+        <td class="px-4 py-3">
+          <span class="px-2 py-1 text-xs rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">${PERSON_TYPE_NAMES[p.type] || p.type}</span>
+        </td>
+        <td class="px-4 py-3">
+          <span class="px-2 py-1 text-xs rounded-full ${p.status === 'active' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400'}">${p.status === 'active' ? '在职' : '离职'}</span>
+        </td>
+        <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs">${new Date(p.createdAt).toLocaleDateString('zh-CN')}</td>
+        <td class="px-4 py-3">
+          <button onclick="editPerson('${p.id}')" class="text-primary hover:text-primary-dark mr-2"><i class="fas fa-edit"></i></button>
+          <button onclick="deletePerson('${p.id}')" class="text-red-500 hover:text-red-700"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function showAddPersonModal() {
+  document.getElementById('personForm').reset();
+  document.getElementById('personId').value = '';
+  document.getElementById('personModalTitle').textContent = '添加人员';
+  loadCitySelects();
+  document.getElementById('personModal').classList.remove('hidden');
+}
+
+function editPerson(id) {
+  const personnel = getDataSync('personnel');
+  const person = personnel.find(p => p.id === id);
+  if (!person) return;
+
+  document.getElementById('personId').value = person.id;
+  document.getElementById('personName').value = person.name;
+  document.getElementById('personPhone').value = person.phone || '';
+  document.getElementById('personCity').value = person.city;
+  document.getElementById('personType').value = person.type;
+  document.getElementById('personStatus').value = person.status;
+  document.getElementById('personModalTitle').textContent = '编辑人员';
+  loadCitySelects();
+  document.getElementById('personModal').classList.remove('hidden');
+}
+
+function savePerson(e) {
+  e.preventDefault();
+  const id = document.getElementById('personId').value;
+  const name = document.getElementById('personName').value.trim();
+  const phone = document.getElementById('personPhone').value.trim();
+  const city = document.getElementById('personCity').value;
+  const type = document.getElementById('personType').value;
+  const status = document.getElementById('personStatus').value;
+
+  let personnel = getDataSync('personnel');
+
+  if (id) {
+    const idx = personnel.findIndex(p => p.id === id);
+    if (idx >= 0) {
+      personnel[idx] = { ...personnel[idx], name, phone, city, type, status };
+      addLog('编辑人员', '编辑人员：' + name);
+    }
+  } else {
+    personnel.push({
+      id: 'person_' + Date.now(),
+      name, phone, city, type, status,
+      createdAt: new Date().toISOString()
+    });
+    addLog('添加人员', '添加人员：' + name);
+  }
+
+  setData(DB.personnel, personnel);
+  closeModal('personModal');
+  showToast('保存成功', 'success');
+  renderPersonnel();
+}
+
+function deletePerson(id) {
+  if (!confirm('确定要删除该人员吗？')) return;
+  let personnel = getDataSync('personnel');
+  const person = personnel.find(p => p.id === id);
+  personnel = personnel.filter(p => p.id !== id);
+  setData(DB.personnel, personnel);
+  addLog('删除人员', '删除人员：' + (person ? person.name : id));
+  showToast('人员已删除', 'success');
+  renderPersonnel();
+}
+
+// ==================== Users Management (Super Admin) ====================
+function renderUsers() {
+  const users = getDataSync('users');
+  const cities = getDataSync('cities');
+  const tbody = document.getElementById('usersTableBody');
+
+  tbody.innerHTML = users.map(u => {
+    const city = cities.find(c => c.id === u.city);
+    return `
+      <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+        <td class="px-4 py-3 font-medium text-gray-800 dark:text-white">${u.name}</td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${u.phone}</td>
+        <td class="px-4 py-3">
+          <span class="px-2 py-1 text-xs rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300">${ROLE_NAMES[u.role] || u.role}</span>
+        </td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${city ? city.name : (u.city === 'all' ? '全部城市' : u.city)}</td>
+        <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs">${new Date(u.createdAt).toLocaleDateString('zh-CN')}</td>
+        <td class="px-4 py-3">
+          <button onclick="editUser('${u.id}')" class="text-primary hover:text-primary-dark mr-2"><i class="fas fa-edit"></i></button>
+          <button onclick="deleteUser('${u.id}')" class="text-red-500 hover:text-red-700"><i class="fas fa-trash"></i></button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function showAddUserModal() {
+  document.getElementById('userForm').reset();
+  document.getElementById('editUserId').value = '';
+  document.getElementById('userModalTitle').textContent = '添加用户';
+  document.getElementById('passwordRequired').textContent = '*';
+  document.getElementById('userEditPassword').required = true;
+  loadCitySelects();
+  document.getElementById('userModal').classList.remove('hidden');
+}
+
+function editUser(id) {
+  const users = getDataSync('users');
+  const user = users.find(u => u.id === id);
+  if (!user) return;
+
+  document.getElementById('editUserId').value = user.id;
+  document.getElementById('userEditName').value = user.name;
+  document.getElementById('userEditPhone').value = user.phone;
+  document.getElementById('userEditRole').value = user.role;
+  document.getElementById('userEditCity').value = user.city || 'all';
+  document.getElementById('userEditPassword').value = '';
+  document.getElementById('userEditPassword').placeholder = '留空则不修改密码';
+  document.getElementById('userEditPassword').required = false;
+  document.getElementById('passwordRequired').textContent = '';
+  document.getElementById('userModalTitle').textContent = '编辑用户';
+  loadCitySelects();
+  document.getElementById('userModal').classList.remove('hidden');
+}
+
+function saveUser(e) {
+  e.preventDefault();
+  const id = document.getElementById('editUserId').value;
+  const name = document.getElementById('userEditName').value.trim();
+  const phone = document.getElementById('userEditPhone').value.trim();
+  const password = document.getElementById('userEditPassword').value;
+  const role = document.getElementById('userEditRole').value;
+  const city = document.getElementById('userEditCity').value;
+
+  let users = getDataSync('users');
+
+  if (id) {
+    // Edit existing user
+    const idx = users.findIndex(u => u.id === id);
+    if (idx >= 0) {
+      users[idx] = { ...users[idx], name, phone, role, city };
+      if (password) {
+        users[idx].password = password;
+      }
+      addLog('编辑用户', '编辑用户：' + name);
+    }
+  } else {
+    // Add new user
+    if (!password) {
+      showToast('请输入密码', 'error');
+      return;
+    }
+    if (users.find(u => u.phone === phone)) {
+      showToast('该手机号已存在', 'error');
+      return;
+    }
+    const newUserId = 'user_' + Date.now();
+    users.push({
+      id: newUserId,
+      name, phone, password, role, city,
+      createdAt: new Date().toISOString()
+    });
+    addLog('添加用户', '添加用户：' + name);
+
+    // 自动同步到人员管理（用户→人员，单向）
+    let personnel = getDataSync('personnel');
+    if (!personnel.find(p => p.phone === phone)) {
+      personnel.push({
+        id: 'person_' + Date.now(),
+        name, phone, city,
+        type: 'fulltime_staff',
+        status: 'active',
+        createdAt: new Date().toISOString()
+      });
+      setData(DB.personnel, personnel);
+    }
+  }
+
+  setData(DB.users, users);
+  closeModal('userModal');
+  showToast(id ? '用户修改成功' : '用户添加成功', 'success');
+  renderUsers();
+}
+
+function deleteUser(id) {
+  if (id === currentUser.id) {
+    showToast('不能删除当前登录用户', 'error');
+    return;
+  }
+  if (!confirm('确定要删除该用户吗？')) return;
+  let users = getDataSync('users');
+  const user = users.find(u => u.id === id);
+  users = users.filter(u => u.id !== id);
+  setData(DB.users, users);
+  addLog('删除用户', '删除用户：' + (user ? user.name : id));
+  showToast('用户已删除', 'success');
+  renderUsers();
+}
+
+// ==================== Accounting ====================
+function initAccountingPage() {
+  loadCitySelects();
+  updateCategories();
+  updatePersonSelect();
+  document.getElementById('accDate').value = new Date().toISOString().split('T')[0];
+  accUploadedImages = [];
+  updateAccImagePreview();
+}
+
+function updateCategories() {
+  const type = document.getElementById('accType').value;
+  const select = document.getElementById('accCategory');
+  const settings = getDataSync('settings');
+  const cats = settings ? (type === 'income' ? settings.incomeCategories : settings.expenseCategories) : null;
+  const categories = cats ? cats.split(',').map(s => s.trim()).filter(Boolean) : (type === 'income' ? DEFAULT_CATEGORIES.income : DEFAULT_CATEGORIES.expense);
+
+  select.innerHTML = '<option value="">请选择分类</option>';
+  categories.forEach(cat => {
+    const option = document.createElement('option');
+    option.value = cat;
+    option.textContent = cat;
+    select.appendChild(option);
+  });
+}
+
+function updatePersonSelect() {
+  const personnel = filterByCity(getDataSync('personnel'), 'city');
+  const select = document.getElementById('accPerson');
+
+  select.innerHTML = '<option value="">请选择人员</option>';
+  personnel.forEach(p => {
+    const option = document.createElement('option');
+    option.value = p.name;
+    option.textContent = p.name + ' (' + (PERSON_TYPE_NAMES[p.type] || p.type) + ')';
+    select.appendChild(option);
+  });
+}
+
+// Image upload for accounting
+function handleAccDrop(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const files = e.dataTransfer.files;
+  handleAccFiles(files);
+}
+
+function handleAccImages(e) {
+  if (e.target.files.length > 0) {
+    handleAccFiles(e.target.files);
+  }
+}
+
+function handleAccFiles(files) {
+  Array.from(files).forEach(file => {
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      accUploadedImages.push(e.target.result);
+      updateAccImagePreview();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function updateAccImagePreview() {
+  const preview = document.getElementById('accImagePreview');
+  if (accUploadedImages.length === 0) {
+    preview.classList.add('hidden');
+    return;
+  }
+  preview.classList.remove('hidden');
+  preview.innerHTML = accUploadedImages.map((img, idx) => `
+    <div class="image-preview-item">
+      <img src="${img}" alt="附件">
+      <div class="remove-btn" onclick="removeAccImage(${idx})"><i class="fas fa-times"></i></div>
+    </div>
+  `).join('');
+}
+
+function removeAccImage(idx) {
+  accUploadedImages.splice(idx, 1);
+  updateAccImagePreview();
+}
+
+function saveRecord(e) {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  let cityId = document.getElementById('accCity').value;
+  // Enforce city restriction for non-super-admins
+  if (currentUser.role !== 'super_admin' && currentUser.city !== 'all') {
+    cityId = currentUser.city;
+  }
+
+  const record = {
+    id: 'rec_' + Date.now(),
+    city: cityId,
+    date: document.getElementById('accDate').value,
+    type: document.getElementById('accType').value,
+    category: document.getElementById('accCategory').value,
+    amount: parseFloat(document.getElementById('accAmount').value),
+    person: document.getElementById('accPerson').value,
+    description: document.getElementById('accDescription').value.trim(),
+    operator: document.getElementById('accOperator').value.trim() || currentUser.name,
+    invoice: document.getElementById('accInvoice').value.trim(),
+    payment: document.getElementById('accPayment').value,
+    images: [...accUploadedImages],
+    status: (currentUser.role === 'super_admin' || currentUser.role === 'finance') ? 'approved' : 'pending',
+    createdBy: currentUser.id,
+    createdAt: new Date().toISOString()
+  };
+
+  const records = getDataSync('records');
+  records.unshift(record);
+  setData(DB.records, records);
+
+  addLog('记账', '记录' + (record.type === 'income' ? '收入' : '支出') + '：' + record.category + ' ' + record.amount + '元');
+  showToast('账目保存成功' + (record.status === 'pending' ? '，等待审核' : ''), 'success');
+  resetAccountingForm();
+  renderDashboard();
+}
+
+function resetAccountingForm() {
+  document.getElementById('accountingForm').reset();
+  document.getElementById('accDate').value = new Date().toISOString().split('T')[0];
+  accUploadedImages = [];
+  updateAccImagePreview();
+  updateCategories();
+}
+
+// ==================== Records Query ====================
+let currentFilter = {};
+let currentPageNum = 1;
+
+function renderRecords() {
+  loadCitySelects();
+  applyFilters();
+}
+
+function quickFilter(type) {
+  const now = new Date();
+  let start, end;
+
+  switch(type) {
+    case 'today':
+      start = end = now.toISOString().split('T')[0];
+      break;
+    case 'week':
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - now.getDay());
+      start = weekStart.toISOString().split('T')[0];
+      end = now.toISOString().split('T')[0];
+      break;
+    case 'month':
+      start = now.toISOString().substring(0, 7) + '-01';
+      end = now.toISOString().split('T')[0];
+      break;
+    case 'all':
+      start = '';
+      end = '';
+      break;
+  }
+
+  document.getElementById('filterStartDate').value = start;
+  document.getElementById('filterEndDate').value = end;
+  applyFilters();
+}
+
+function applyFilters() {
+  currentFilter = {
+    startDate: document.getElementById('filterStartDate').value,
+    endDate: document.getElementById('filterEndDate').value,
+    city: document.getElementById('filterCity').value,
+    type: document.getElementById('filterType').value,
+    status: document.getElementById('filterStatus').value,
+    keyword: document.getElementById('filterKeyword').value.trim()
+  };
+  currentPageNum = 1;
+  loadRecordsTable();
+}
+
+function loadRecordsTable() {
+  let records = filterByCity(getDataSync('records'), 'city');
+  const cities = getDataSync('cities');
+  const settings = getDataSync('settings');
+  const pageSize = settings ? (parseInt(settings.pageSize) || 20) : 20;
+
+  // Apply filters
+  if (currentFilter.startDate) {
+    records = records.filter(r => r.date >= currentFilter.startDate);
+  }
+  if (currentFilter.endDate) {
+    records = records.filter(r => r.date <= currentFilter.endDate);
+  }
+  if (currentFilter.city) {
+    records = records.filter(r => r.city === currentFilter.city);
+  }
+  if (currentFilter.type) {
+    records = records.filter(r => r.type === currentFilter.type);
+  }
+  if (currentFilter.status) {
+    records = records.filter(r => r.status === currentFilter.status);
+  }
+  if (currentFilter.keyword) {
+    const kw = currentFilter.keyword.toLowerCase();
+    records = records.filter(r =>
+      (r.description && r.description.toLowerCase().includes(kw)) ||
+      (r.person && r.person.toLowerCase().includes(kw)) ||
+      (r.operator && r.operator.toLowerCase().includes(kw)) ||
+      (r.invoice && r.invoice.toLowerCase().includes(kw))
+    );
+  }
+
+  const total = records.length;
+  const totalPages = Math.ceil(total / pageSize);
+  const start = (currentPageNum - 1) * pageSize;
+  const pageRecords = records.slice(start, start + pageSize);
+
+  const tbody = document.getElementById('recordsTableBody');
+  tbody.innerHTML = pageRecords.map(r => {
+    const city = cities.find(c => c.id === r.city);
+    return `
+      <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+        <td class="px-4 py-3"><input type="checkbox" value="${r.id}" onchange="toggleRecordSelect('${r.id}')" ${selectedRecords.has(r.id) ? 'checked' : ''}></td>
+        <td class="px-4 py-3 text-gray-800 dark:text-white">${r.date}</td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${city ? city.name : r.city}</td>
+        <td class="px-4 py-3">
+          <span class="px-2 py-1 text-xs rounded-full ${r.type === 'income' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'}">${r.type === 'income' ? '收入' : '支出'}</span>
+        </td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${r.category}</td>
+        <td class="px-4 py-3 font-medium ${r.type === 'income' ? 'text-green-600' : 'text-red-600'}">${r.type === 'income' ? '+' : '-'}${r.amount.toFixed(2)}</td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${r.person || '-'}</td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400 max-w-[150px] truncate" title="${r.description || ''}">${r.description || '-'}</td>
+        <td class="px-4 py-3 text-gray-600 dark:text-gray-400">${r.operator || '-'}</td>
+        <td class="px-4 py-3">
+          <span class="px-2 py-1 text-xs rounded-full status-${r.status}">${STATUS_NAMES[r.status]}</span>
+        </td>
+        <td class="px-4 py-3">
+          ${r.images && r.images.length > 0 ? `<button onclick="showRecordImages('${r.id}')" class="text-blue-500 hover:text-blue-700" title="查看附件"><i class="fas fa-images"></i> ${r.images.length}</button>` : '-'}
+        </td>
+        <td class="px-4 py-3">
+          ${canEditRecord(r) ? `<button onclick="editRecord('${r.id}')" class="text-primary hover:text-primary-dark mr-2"><i class="fas fa-edit"></i></button>` : ''}
+          ${canDeleteRecord(r) ? `<button onclick="deleteRecord('${r.id}')" class="text-red-500 hover:text-red-700 mr-2"><i class="fas fa-trash"></i></button>` : ''}
+          ${canApproveRecord(r) ? `<button onclick="approveRecord('${r.id}')" class="text-green-500 hover:text-green-700 mr-1" title="通过"><i class="fas fa-check"></i></button>` : ''}
+          ${canApproveRecord(r) ? `<button onclick="rejectRecord('${r.id}')" class="text-red-500 hover:text-red-700" title="驳回"><i class="fas fa-times"></i></button>` : ''}
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  document.getElementById('recordsCount').textContent = total;
+
+  // Pagination
+  let paginationHtml = '';
+  if (totalPages > 1) {
+    paginationHtml += `<button onclick="goToPage(${currentPageNum - 1})" ${currentPageNum === 1 ? 'disabled' : ''} class="px-3 py-1 border border-gray-300 dark:border-gray-600 rounded-lg text-sm ${currentPageNum === 1 ? 'opacity-50' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}">上一页</button>`;
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || (i >= currentPageNum - 2 && i <= currentPageNum + 2)) {
+        paginationHtml += `<button onclick="goToPage(${i})" class="px-3 py-1 text-sm rounded-lg ${i === currentPageNum ? 'bg-primary text-white' : 'border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700'}">${i}</button>`;
+      } else if (i === currentPageNum - 3 || i === currentPageNum + 3) {
+        paginationHtml += `<span class="px-2 text-gray-500">...</span>`;
+      }
+    }
+    paginationHtml += `<button onclick="goToPage(${currentPageNum + 1})" ${currentPageNum === totalPages ? 'disabled' : ''} class="px-3 py-1 border border-gray-300 dark:border-gray-600 rounded-lg text-sm ${currentPageNum === totalPages ? 'opacity-50' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}">下一页</button>`;
+  }
+  document.getElementById('recordsPagination').innerHTML = paginationHtml;
+
+  updateBatchActions();
+}
+
+function goToPage(page) {
+  currentPageNum = page;
+  loadRecordsTable();
+}
+
+function canEditRecord(record) {
+  if (!currentUser) return false;
+  if (currentUser.role === 'super_admin') return true;
+  if (record.createdBy === currentUser.id && record.status === 'pending') return true;
+  return false;
+}
+
+function canDeleteRecord(record) {
+  if (!currentUser) return false;
+  if (currentUser.role === 'super_admin') return true;
+  if (record.createdBy === currentUser.id && record.status === 'pending') return true;
+  return false;
+}
+
+function canApproveRecord(record) {
+  if (!currentUser) return false;
+  if (record.status !== 'pending') return false;
+  return currentUser.role === 'super_admin' || currentUser.role === 'finance' || currentUser.role === 'city_admin';
+}
+
+function showRecordImages(id) {
+  const records = getDataSync('records');
+  const record = records.find(r => r.id === id);
+  if (!record || !record.images || record.images.length === 0) return;
+
+  const validImages = record.images.filter(img => img && typeof img === 'string' && img.trim() !== '');
+  if (validImages.length === 0) return;
+
+  const html = `
+    <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onclick="if(event.target===this)closeImageModal()">
+      <div class="bg-white dark:bg-gray-800 rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white">附件图片</h3>
+          <button onclick="closeImageModal()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"><i class="fas fa-times text-xl"></i></button>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+          ${validImages.map((img, i) => `
+            <div class="relative group">
+              <img src="${img}" class="w-full h-40 object-cover rounded-lg border border-gray-200 dark:border-gray-600 cursor-pointer" onclick="window.open('${img}', '_blank')">
+              <div class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition rounded-lg flex items-center justify-center">
+                <i class="fas fa-external-link-alt text-white opacity-0 group-hover:opacity-100 transition"></i>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+
+  let modal = document.getElementById('imagePreviewModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'imagePreviewModal';
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = html;
+}
+
+function closeImageModal() {
+  const modal = document.getElementById('imagePreviewModal');
+  if (modal) modal.innerHTML = '';
+}
+
+function editRecord(id) {
+  const records = getDataSync('records');
+  const record = records.find(r => r.id === id);
+  if (!record) return;
+
+  document.getElementById('accCity').value = record.city;
+  document.getElementById('accDate').value = record.date;
+  document.getElementById('accType').value = record.type;
+  updateCategories();
+  document.getElementById('accCategory').value = record.category;
+  document.getElementById('accAmount').value = record.amount;
+  document.getElementById('accPerson').value = record.person || '';
+  document.getElementById('accDescription').value = record.description || '';
+  document.getElementById('accOperator').value = record.operator || '';
+  document.getElementById('accInvoice').value = record.invoice || '';
+  document.getElementById('accPayment').value = record.payment || 'cash';
+  
+  // Load images
+  accUploadedImages = record.images || [];
+  updateAccImagePreview();
+
+  const newRecords = records.filter(r => r.id !== id);
+  setData(DB.records, newRecords);
+
+  navigateTo('accounting');
+  showToast('请修改后重新保存', 'info');
+}
+
+function deleteRecord(id) {
+  if (!confirm('确定要删除该记录吗？')) return;
+  let records = getDataSync('records');
+  const record = records.find(r => r.id === id);
+  records = records.filter(r => r.id !== id);
+  setData(DB.records, records);
+  // Also delete from Supabase
+  if (supabase) {
+    supabase.from('records').delete().eq('id', id).then(({error}) => {
+      if (error) console.warn('Supabase delete error:', error);
+    });
+  }
+  addLog('删除账目', '删除账目：' + (record ? record.description : id));
+  showToast('记录已删除', 'success');
+  loadRecordsTable();
+  renderDashboard();
+}
+
+function approveRecord(id) {
+  let records = getDataSync('records');
+  const idx = records.findIndex(r => r.id === id);
+  if (idx >= 0) {
+    records[idx].status = 'approved';
+    setData(DB.records, records);
+    addLog('审核通过', '账目审核通过：' + records[idx].description);
+    showToast('审核通过', 'success');
+    loadRecordsTable();
+    renderDashboard();
+  }
+}
+
+function rejectRecord(id) {
+  let records = getDataSync('records');
+  const idx = records.findIndex(r => r.id === id);
+  if (idx >= 0) {
+    records[idx].status = 'rejected';
+    setData(DB.records, records);
+    addLog('审核驳回', '账目审核驳回：' + records[idx].description);
+    showToast('已驳回', 'info');
+    loadRecordsTable();
+    renderDashboard();
+  }
+}
+
+// ==================== Batch Operations ====================
+function toggleRecordSelect(id) {
+  if (selectedRecords.has(id)) {
+    selectedRecords.delete(id);
+  } else {
+    selectedRecords.add(id);
+  }
+  updateBatchActions();
+}
+
+function toggleSelectAll() {
+  const checkboxes = document.querySelectorAll('#recordsTableBody input[type="checkbox"]');
+  const allChecked = document.getElementById('selectAll').checked;
+
+  checkboxes.forEach(cb => {
+    cb.checked = allChecked;
+    if (allChecked) {
+      selectedRecords.add(cb.value);
+    } else {
+      selectedRecords.delete(cb.value);
+    }
+  });
+  updateBatchActions();
+}
+
+function updateBatchActions() {
+  const el = document.getElementById('batchActions');
+  if (selectedRecords.size > 0) {
+    el.style.display = 'flex';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function batchApprove() {
+  if (!confirm('确定要批量通过选中的 ' + selectedRecords.size + ' 条记录吗？')) return;
+  let records = getDataSync('records');
+  records.forEach(r => {
+    if (selectedRecords.has(r.id) && r.status === 'pending') {
+      r.status = 'approved';
+    }
+  });
+  setData(DB.records, records);
+  selectedRecords.clear();
+  addLog('批量审核', '批量通过记录');
+  showToast('批量操作完成', 'success');
+  loadRecordsTable();
+  renderDashboard();
+}
+
+function batchReject() {
+  if (!confirm('确定要批量驳回选中的 ' + selectedRecords.size + ' 条记录吗？')) return;
+  let records = getDataSync('records');
+  records.forEach(r => {
+    if (selectedRecords.has(r.id) && r.status === 'pending') {
+      r.status = 'rejected';
+    }
+  });
+  setData(DB.records, records);
+  selectedRecords.clear();
+  addLog('批量审核', '批量驳回记录');
+  showToast('批量操作完成', 'success');
+  loadRecordsTable();
+  renderDashboard();
+}
+
+function batchDelete() {
+  if (!confirm('确定要批量删除选中的 ' + selectedRecords.size + ' 条记录吗？此操作不可恢复！')) return;
+  let records = getDataSync('records');
+  const idsToDelete = records.filter(r => selectedRecords.has(r.id)).map(r => r.id);
+  records = records.filter(r => !selectedRecords.has(r.id));
+  setData(DB.records, records);
+  selectedRecords.clear();
+  // Also delete from Supabase
+  if (supabase && idsToDelete.length > 0) {
+    idsToDelete.forEach(id => {
+      supabase.from('records').delete().eq('id', id).then(({error}) => {
+        if (error) console.warn('Supabase delete error:', error);
+      });
+    });
+  }
+  addLog('批量删除', '批量删除记录');
+  showToast('批量删除完成', 'success');
+  loadRecordsTable();
+  renderDashboard();
+}
+
+// ==================== Export ====================
+function exportToExcel() {
+  let records = getDataSync('records');
+  const cities = getDataSync('cities');
+
+  if (currentFilter.startDate) records = records.filter(r => r.date >= currentFilter.startDate);
+  if (currentFilter.endDate) records = records.filter(r => r.date <= currentFilter.endDate);
+  if (currentFilter.city) records = records.filter(r => r.city === currentFilter.city);
+  if (currentFilter.type) records = records.filter(r => r.type === currentFilter.type);
+  if (currentFilter.status) records = records.filter(r => r.status === currentFilter.status);
+
+  const data = records.map(r => {
+    const city = cities.find(c => c.id === r.city);
+    return {
+      '日期': r.date,
+      '城市': city ? city.name : r.city,
+      '类型': r.type === 'income' ? '收入' : '支出',
+      '分类': r.category,
+      '金额': r.amount,
+      '关联人员': r.person || '',
+      '事项说明': r.description || '',
+      '经办人': r.operator || '',
+      '发票号': r.invoice || '',
+      '支付方式': r.payment || '',
+      '状态': STATUS_NAMES[r.status] || r.status
+    };
+  });
+
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '账目记录');
+  XLSX.writeFile(wb, '熙悦禾账目记录_' + new Date().toISOString().split('T')[0] + '.xlsx');
+  addLog('导出Excel', '导出 ' + data.length + ' 条记录');
+  showToast('导出成功', 'success');
+}
+
+// ==================== Reports ====================
+function renderReports() {
+  const records = filterByCity(getDataSync('records'), 'city').filter(r => r.status === 'approved');
+  const cities = getDataSync('cities');
+
+  const last6Months = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    last6Months.push(d.toISOString().substring(0, 7));
+  }
+
+  const incomeData = last6Months.map(m => records.filter(r => r.date.startsWith(m) && r.type === 'income').reduce((s, r) => s + r.amount, 0));
+  const expenseData = last6Months.map(m => records.filter(r => r.date.startsWith(m) && r.type === 'expense').reduce((s, r) => s + r.amount, 0));
+
+  const ctx1 = document.getElementById('reportTrendChart');
+  if (ctx1) {
+    if (charts.reportTrend) charts.reportTrend.destroy();
+    charts.reportTrend = new Chart(ctx1, {
+      type: 'bar',
+      data: {
+        labels: last6Months.map(m => m.substring(5) + '月'),
+        datasets: [
+          { label: '收入', data: incomeData, backgroundColor: '#10B981', borderRadius: 4 },
+          { label: '支出', data: expenseData, backgroundColor: '#EF4444', borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'top' } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+
+  const cityData = cities.map(c => {
+    return records.filter(r => r.cityId === c.id && r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+  });
+
+  const ctx2 = document.getElementById('reportCityChart');
+  if (ctx2) {
+    if (charts.reportCity) charts.reportCity.destroy();
+    charts.reportCity = new Chart(ctx2, {
+      type: 'doughnut',
+      data: {
+        labels: cities.map(c => c.name),
+        datasets: [{ data: cityData, backgroundColor: ['#165DFF', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'] }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'right' } }
+      }
+    });
+  }
+}
+
+function renderBudgets() {
+  const budgets = filterByCity(getDataSync('budgets'), 'cityId');
+  const cities = getDataSync('cities');
+  const records = filterByCity(getDataSync('records'), 'city').filter(r => r.status === 'approved');
+  const cards = document.getElementById('budgetCards');
+
+  if (!cards) return;
+
+  if (budgets.length === 0) {
+    cards.innerHTML = `
+      <div class="col-span-full text-center py-12">
+        <i class="fas fa-wallet text-4xl text-gray-300 mb-4"></i>
+        <p class="text-gray-500">暂无预算数据</p>
+        <button onclick="showAddBudgetModal()" class="btn-primary mt-4">添加预算</button>
+      </div>`;
+    return;
+  }
+
+  cards.innerHTML = budgets.map(b => {
+    const city = cities.find(c => c.id === b.cityId);
+    const spent = records.filter(r => r.cityId === b.cityId && r.type === 'expense' && r.date.startsWith(b.month)).reduce((s, r) => s + r.amount, 0);
+    const pct = Math.min((spent / b.amount) * 100, 100);
+    const color = pct > 90 ? 'bg-red-500' : pct > 70 ? 'bg-yellow-500' : 'bg-green-500';
+    return `
+      <div class="card bg-white dark:bg-gray-800 rounded-xl p-6">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h3 class="font-semibold text-lg">${city ? city.name : '未知城市'}</h3>
+            <p class="text-sm text-gray-500">${b.month}</p>
+          </div>
+          <span class="text-lg font-bold">${formatMoney(b.amount)}</span>
+        </div>
+        <div class="mb-2">
+          <div class="flex justify-between text-sm mb-1">
+            <span>已用: ${formatMoney(spent)}</span>
+            <span>${pct.toFixed(1)}%</span>
+          </div>
+          <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+            <div class="${color} h-2 rounded-full transition-all" style="width:${pct}%"></div>
+          </div>
+        </div>
+        <div class="flex gap-2 mt-4">
+          <button onclick="editBudget('${b.id}')" class="text-blue-600 hover:text-blue-800 text-sm"><i class="fas fa-edit"></i> 编辑</button>
+          <button onclick="deleteBudget('${b.id}')" class="text-red-600 hover:text-red-800 text-sm"><i class="fas fa-trash"></i> 删除</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function loadBudgetCategories() {
+  const select = document.getElementById('budgetCategory');
+  if (!select) return;
+  const settings = getDataSync('settings');
+  const cats = settings ? settings.expenseCategories : null;
+  const categories = cats ? cats.split(',').map(s => s.trim()).filter(Boolean) : DEFAULT_CATEGORIES.expense;
+
+  const currentValue = select.value;
+  select.innerHTML = '<option value="">请选择分类</option>';
+  categories.forEach(cat => {
+    const option = document.createElement('option');
+    option.value = cat;
+    option.textContent = cat;
+    select.appendChild(option);
+  });
+  if (currentValue) select.value = currentValue;
+}
+
+function showAddBudgetModal() {
+  document.getElementById('budgetId').value = '';
+  document.getElementById('budgetName').value = '';
+  document.getElementById('budgetCity').value = '';
+  document.getElementById('budgetAmount').value = '';
+  document.getElementById('budgetPeriod').value = 'monthly';
+  document.getElementById('budgetModalTitle').textContent = '添加预算';
+  loadBudgetCategories();
+  document.getElementById('budgetModal').classList.remove('hidden');
+}
+
+function editBudget(id) {
+  const budgets = getDataSync('budgets');
+  const b = budgets.find(x => x.id === id);
+  if (!b) return;
+  document.getElementById('budgetId').value = b.id;
+  document.getElementById('budgetName').value = b.name || '';
+  document.getElementById('budgetCity').value = b.cityId || '';
+  document.getElementById('budgetAmount').value = b.amount || '';
+  document.getElementById('budgetPeriod').value = b.period || 'monthly';
+  document.getElementById('budgetModalTitle').textContent = '编辑预算';
+  loadBudgetCategories();
+  document.getElementById('budgetCategory').value = b.category || '';
+  document.getElementById('budgetModal').classList.remove('hidden');
+}
+
+function saveBudget(e) {
+  e.preventDefault();
+  const id = document.getElementById('budgetId').value;
+  const name = document.getElementById('budgetName').value.trim();
+  const cityId = document.getElementById('budgetCity').value;
+  const category = document.getElementById('budgetCategory').value;
+  const amount = parseFloat(document.getElementById('budgetAmount').value);
+  const period = document.getElementById('budgetPeriod').value;
+
+  if (!name || !cityId || !category || !amount) {
+    showToast('请填写完整信息', 'error');
+    return;
+  }
+
+  let budgets = getDataSync('budgets');
+  if (id) {
+    const idx = budgets.findIndex(b => b.id === id);
+    if (idx >= 0) budgets[idx] = { ...budgets[idx], name, cityId, category, amount, period };
+  } else {
+    budgets.push({ id: 'budget_' + Date.now(), name, cityId, category, amount, period, createdAt: new Date().toISOString() });
+  }
+  saveData(DB.budgets, budgets);
+  closeModal('budgetModal');
+  renderBudgets();
+  showToast('预算保存成功', 'success');
+  addLog('预算管理', id ? '编辑预算' : '添加预算', `${name || category}: ${formatMoney(amount)}`);
+}
+
+function deleteBudget(id) {
+  if (!confirm('确定删除该预算吗？')) return;
+  let budgets = getDataSync('budgets');
+  budgets = budgets.filter(b => b.id !== id);
+  saveData(DB.budgets, budgets);
+  renderBudgets();
+  showToast('预算已删除');
+  addLog('budget', '删除预算', '');
+}
+
+// ==================== Logs ====================
+function renderLogs() {
+  const logs = getDataSync('logs').sort((a, b) => new Date(b.time) - new Date(a.time));
+  const tbody = document.getElementById('logsTableBody');
+  if (logs.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-gray-500">暂无日志</td></tr>';
+    return;
+  }
+  tbody.innerHTML = logs.slice(0, 200).map(l => `
+    <tr class="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
+      <td class="py-3 px-4">${formatDateTime(l.time)}</td>
+      <td class="py-3 px-4">${l.user || '-'}</td>
+      <td class="py-3 px-4">${getActionTypeLabel(l.type)}</td>
+      <td class="py-3 px-4">${l.action}</td>
+      <td class="py-3 px-4 text-sm text-gray-500">${l.detail || ''}</td>
+    </tr>
+  `).join('');
+}
+
+function getActionTypeLabel(type) {
+  const map = { login: '登录', record: '记账', city: '城市', personnel: '人员', budget: '预算', system: '系统', user: '用户' };
+  return map[type] || type;
+}
+
+function addLog(type, action, detail) {
+  const logs = getDataSync('logs');
+  logs.unshift({
+    id: generateId(),
+    time: new Date().toISOString(),
+    user: currentUser ? currentUser.name : '未知',
+    type,
+    action,
+    detail
+  });
+  if (logs.length > 500) logs.length = 500;
+  saveData(DB.logs, logs);
+}
+
+// ==================== Settings ====================
+function initSettings() {
+  // 加载公司设置到表单
+  const settings = getDataSync('settings');
+  if (settings && typeof settings === 'object' && !Array.isArray(settings)) {
+    const el = (id) => document.getElementById(id);
+    if (el('settingCompanyName')) el('settingCompanyName').value = settings.companyName || '';
+    if (el('settingCompanyPhone')) el('settingCompanyPhone').value = settings.companyPhone || '';
+    if (el('settingCompanyAddress')) el('settingCompanyAddress').value = settings.companyAddress || '';
+    if (el('settingIncomeCategories')) el('settingIncomeCategories').value = settings.incomeCategories || '';
+    if (el('settingExpenseCategories')) el('settingExpenseCategories').value = settings.expenseCategories || '';
+    if (el('settingPageSize')) el('settingPageSize').value = settings.pageSize || 20;
+  }
+}
+
+function saveSettings(e) {
+  if (e) e.preventDefault();
+
+  // 1. 保存公司设置 (null-safe)
+  const el = (id) => document.getElementById(id);
+  const companyName = el('settingCompanyName') ? el('settingCompanyName').value.trim() : '';
+  const companyPhone = el('settingCompanyPhone') ? el('settingCompanyPhone').value.trim() : '';
+  const companyAddress = el('settingCompanyAddress') ? el('settingCompanyAddress').value.trim() : '';
+  const incomeCategories = el('settingIncomeCategories') ? el('settingIncomeCategories').value.trim() : '';
+  const expenseCategories = el('settingExpenseCategories') ? el('settingExpenseCategories').value.trim() : '';
+  const pageSize = el('settingPageSize') ? (parseInt(el('settingPageSize').value) || 20) : 20;
+
+  const settings = {
+    id: 'default',
+    companyName,
+    companyPhone,
+    companyAddress,
+    incomeCategories,
+    expenseCategories,
+    pageSize,
+    darkMode: document.documentElement.classList.contains('dark')
+  };
+  setData(DB.settings, settings);
+
+  // 2. 保存当前用户信息（如果有个人信息表单）
+  const nameEl = document.getElementById('settingName');
+  if (nameEl && currentUser) {
+    const name = nameEl.value.trim();
+    const phoneEl = document.getElementById('settingPhone');
+    const phone = phoneEl ? phoneEl.value.trim() : '';
+    const oldPwdEl = document.getElementById('settingOldPwd');
+    const oldPwd = oldPwdEl ? oldPwdEl.value : '';
+    const newPwdEl = document.getElementById('settingNewPwd');
+    const newPwd = newPwdEl ? newPwdEl.value : '';
+    const confirmPwdEl = document.getElementById('settingConfirmPwd');
+    const confirmPwd = confirmPwdEl ? confirmPwdEl.value : '';
+
+    let users = getDataSync('users');
+    const idx = users.findIndex(u => u.id === currentUser.id);
+    if (idx >= 0) {
+      users[idx].name = name;
+      users[idx].phone = phone;
+
+      if (newPwd) {
+        if (oldPwd !== users[idx].password) {
+          showToast('原密码错误', 'error');
+          return;
+        }
+        if (newPwd !== confirmPwd) {
+          showToast('两次输入的新密码不一致', 'error');
+          return;
+        }
+        users[idx].password = newPwd;
+      }
+
+      saveData(DB.users, users);
+      currentUser = users[idx];
+      localStorage.setItem('xyh_currentUser', JSON.stringify(currentUser));
+      const userNameEl = document.getElementById('userName');
+      if (userNameEl) userNameEl.textContent = currentUser.name;
+    }
+  }
+
+  showToast('设置保存成功', 'success');
+  try { addLog('保存设置', '修改系统设置'); } catch(e) { console.warn('Log error:', e); }
+}
+
+// ==================== Backup & Restore ====================
+function backupData() {
+  const data = {
+    version: '1.0',
+    exportTime: new Date().toISOString(),
+    records: getDataSync('records'),
+    cities: getDataSync('cities'),
+    personnel: getDataSync('personnel'),
+    budgets: getDataSync('budgets'),
+    users: getDataSync('users'),
+    logs: getDataSync('logs')
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `xiyuehe_backup_${formatDate(new Date())}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('备份文件已下载');
+  addLog('system', '数据备份', '');
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      const data = JSON.parse(evt.target.result);
+      if (confirm(`确定要导入备份数据吗？这将覆盖当前所有数据。\n备份时间: ${data.exportTime || '未知'}\n记录数: ${(data.records || []).length}`)) {
+        if (data.records) saveData(DB.records, data.records);
+        if (data.cities) saveData(DB.cities, data.cities);
+        if (data.personnel) saveData(DB.personnel, data.personnel);
+        if (data.budgets) saveData(DB.budgets, data.budgets);
+        if (data.users) saveData(DB.users, data.users);
+        if (data.logs) saveData(DB.logs, data.logs);
+        showToast('数据导入成功');
+        addLog('system', '数据导入', '');
+        location.reload();
+      }
+    } catch (err) {
+      showToast('文件格式错误', 'error');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function clearAllData() {
+  if (!confirm('警告：此操作将清空所有数据且不可恢复！\n请输入 "确认清空" 以继续。')) return;
+  const input = prompt('请输入 "确认清空"');
+  if (input !== '确认清空') {
+    showToast('操作已取消', 'error');
+    return;
+  }
+  Object.values(DB).forEach(key => {
+    const storageKey = key.startsWith('xyh_') ? key : 'xyh_' + key;
+    localStorage.removeItem(storageKey);
+  });
+  // Also clear Supabase tables
+  if (supabase) {
+    ['records', 'budgets', 'logs', 'personnel'].forEach(table => {
+      supabase.from(table).delete().neq('id', '').then(({error}) => {
+        if (error) console.warn('Supabase clear error for', table, error);
+      });
+    });
+  }
+  initData();
+  showToast('所有数据已清空');
+  addLog('system', '清空所有数据', '');
+  location.reload();
+}
+
+// Stub functions for missing handlers
+function showSettings() { navigateTo('settings'); }
+function handleDrop(e) { e.preventDefault(); handleInvoiceUpload(e); }
+function handleFileSelect(e) { handleInvoiceUpload(e); }
+function simulateOCR() { showToast('请上传发票图片进行识别', 'info'); }
+
+// ==================== Invoice OCR ====================
+function handleInvoiceUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    document.getElementById('invoicePreview').innerHTML = `<img src="${evt.target.result}" class="max-h-48 rounded-lg">`;
+    // Simulate OCR processing
+    setTimeout(() => {
+      const mockData = {
+        amount: (Math.random() * 1000 + 50).toFixed(2),
+        date: new Date().toISOString().slice(0, 10),
+        vendor: '模拟发票商家',
+        category: '办公用品'
+      };
+      document.getElementById('ocrAmount').value = mockData.amount;
+      document.getElementById('ocrDate').value = mockData.date;
+      document.getElementById('ocrVendor').value = mockData.vendor;
+      document.getElementById('ocrCategory').value = mockData.category;
+      document.getElementById('ocrResult').classList.remove('hidden');
+      showToast('识别完成（演示模式）');
+    }, 800);
+  };
+  reader.readAsDataURL(file);
+}
+
+function applyOCR() {
+  document.getElementById('accAmount').value = document.getElementById('ocrAmount').value;
+  document.getElementById('accDate').value = document.getElementById('ocrDate').value;
+  document.getElementById('accDesc').value = document.getElementById('ocrVendor').value;
+  document.getElementById('accCategory').value = document.getElementById('ocrCategory').value;
+  document.getElementById('invoiceModal').classList.add('hidden');
+  showToast('已填入识别结果');
+}
+
+// ==================== Dark Mode ====================
+function toggleDarkMode() {
+  document.documentElement.classList.toggle('dark');
+  const isDark = document.documentElement.classList.contains('dark');
+  localStorage.setItem('darkMode', isDark ? '1' : '0');
+  // Sync darkMode to Supabase via settings
+  try {
+    const settings = getDataSync('settings');
+    if (settings && typeof settings === 'object' && !Array.isArray(settings)) {
+      settings.darkMode = isDark;
+      saveData(DB.settings, settings);
+    }
+  } catch(e) { /* ignore */ }
+  updateChartTheme();
+}
+
+function initDarkMode() {
+  if (localStorage.getItem('darkMode') === '1') {
+    document.documentElement.classList.add('dark');
+  }
+}
+
+function updateChartTheme() {
+  const isDark = document.documentElement.classList.contains('dark');
+  Chart.defaults.color = isDark ? '#94a3b8' : '#64748b';
+  Chart.defaults.borderColor = isDark ? '#334155' : '#e2e8f0';
+}
+
+// ==================== Utilities ====================
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+}
+
+function formatMoney(n) {
+  return '¥' + parseFloat(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatDate(d) {
+  if (!d) return '-';
+  const date = new Date(d);
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+function formatDateTime(d) {
+  if (!d) return '-';
+  const date = new Date(d);
+  return formatDate(d) + ' ' + String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+}
+
+function getMonthRange(offset = 0) {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + offset;
+  const d = new Date(year, month, 1);
+  const start = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01';
+  const endD = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  const end = endD.getFullYear() + '-' + String(endD.getMonth() + 1).padStart(2, '0') + '-' + String(endD.getDate()).padStart(2, '0');
+  return { start, end };
+}
+
+function getYearRange() {
+  const year = new Date().getFullYear();
+  return { start: year + '-01-01', end: year + '-12-31' };
+}
+
+function getQuarterRange() {
+  const now = new Date();
+  const q = Math.floor(now.getMonth() / 3);
+  const startM = q * 3;
+  const endM = q * 3 + 2;
+  const year = now.getFullYear();
+  const start = year + '-' + String(startM + 1).padStart(2, '0') + '-01';
+  const endD = new Date(year, endM + 1, 0);
+  const end = year + '-' + String(endM + 1).padStart(2, '0') + '-' + String(endD.getDate()).padStart(2, '0');
+  return { start, end };
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+
+function showToast(message, type = 'success') {
+  const toast = document.getElementById('toast');
+  const icon = type === 'success' ? '<i class="fas fa-check-circle"></i>' : '<i class="fas fa-exclamation-circle"></i>';
+  toast.innerHTML = icon + ' ' + message;
+  toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-all transform translate-x-0 ${type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`;
+  toast.classList.remove('hidden');
+  setTimeout(() => toast.classList.add('hidden'), 3000);
+}
+
+function getRoleLabel(role) {
+  const map = { super_admin: '超级管理员', city_admin: '城市管理员', finance: '财务人员', staff: '普通员工' };
+  return map[role] || role;
+}
+
+function getRoleBadgeClass(role) {
+  const map = { super_admin: 'bg-purple-100 text-purple-700', city_admin: 'bg-blue-100 text-blue-700', finance: 'bg-green-100 text-green-700', staff: 'bg-gray-100 text-gray-700' };
+  return map[role] || 'bg-gray-100 text-gray-700';
+}
+
+// ==================== Event Listeners ====================
+document.addEventListener('DOMContentLoaded', async function() {
+  // 1. First: restore login state immediately so user doesn't see login screen
+  const saved = localStorage.getItem(DB.currentUser);
+  if (saved) {
+    try {
+      currentUser = JSON.parse(saved);
+      showMainApp();
+    } catch(e) {
+      localStorage.removeItem(DB.currentUser);
+      showLoginScreen();
+    }
+  }
+
+  // 2. Initialize Supabase and load data in background
+  try {
+    initSupabase();
+    await initData();
+  } catch(e) {
+    console.error('Init error:', e);
+  }
+  initDarkMode();
+  updateChartTheme();
+
+  // 3. Re-render current page after data is loaded
+  if (currentUser) {
+    try { refreshPage(currentPage); } catch(e) { console.error('Post-init refresh error:', e); }
+  }
+
+  // Close modals on backdrop click
+  document.querySelectorAll('.modal').forEach(m => {
+    m.addEventListener('click', function(e) {
+      if (e.target === this) this.classList.add('hidden');
+    });
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+    }
+  });
+});
+
+// Expose to window for onclick handlers
+window.navigateTo = navigateTo;
+window.logout = logout;
+window.showAddCityModal = showAddCityModal;
+window.editCity = editCity;
+window.saveCity = saveCity;
+window.deleteCity = deleteCity;
+window.showAddPersonModal = showAddPersonModal;
+window.editPerson = editPerson;
+window.savePerson = savePerson;
+window.deletePerson = deletePerson;
+window.showAddBudgetModal = showAddBudgetModal;
+window.editBudget = editBudget;
+window.saveBudget = saveBudget;
+window.deleteBudget = deleteBudget;
+window.editRecord = editRecord;
+window.deleteRecord = deleteRecord;
+window.approveRecord = approveRecord;
+window.rejectRecord = rejectRecord;
+window.batchApprove = batchApprove;
+window.batchReject = batchReject;
+window.toggleSelectAll = toggleSelectAll;
+window.exportToExcel = exportToExcel;
+function viewRecordDetail(id) {
+  const records = JSON.parse(localStorage.getItem('xyh_records') || '[]');
+  const record = records.find(r => r.id === id);
+  if (!record) return;
+  
+  const modal = document.getElementById('detailModal');
+  const content = document.getElementById('detailContent');
+  if (!modal || !content) return;
+  
+  const cities = JSON.parse(localStorage.getItem('xyh_cities') || '[]');
+  const city = cities.find(c => c.id === record.cityId);
+  
+  content.innerHTML = `
+    <div class="space-y-4">
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="text-gray-500 text-sm">城市</label><p class="font-medium">${city?.name || '-'}</p></div>
+        <div><label class="text-gray-500 text-sm">日期</label><p class="font-medium">${record.date}</p></div>
+        <div><label class="text-gray-500 text-sm">类型</label><p class="font-medium">${record.type === 'income' ? '收入' : '支出'}</p></div>
+        <div><label class="text-gray-500 text-sm">分类</label><p class="font-medium">${record.category}</p></div>
+        <div><label class="text-gray-500 text-sm">金额</label><p class="font-medium text-lg">¥${record.amount?.toFixed(2)}</p></div>
+        <div><label class="text-gray-500 text-sm">状态</label><p class="font-medium">${record.status === 'approved' ? '已通过' : record.status === 'rejected' ? '已驳回' : '待审核'}</p></div>
+      </div>
+      <div><label class="text-gray-500 text-sm">事项说明</label><p class="font-medium">${record.description || '-'}</p></div>
+      <div><label class="text-gray-500 text-sm">经办人</label><p class="font-medium">${record.handler || '-'}</p></div>
+      <div><label class="text-gray-500 text-sm">发票号</label><p class="font-medium">${record.invoiceNo || '-'}</p></div>
+      <div><label class="text-gray-500 text-sm">支付方式</label><p class="font-medium">${record.paymentMethod || '-'}</p></div>
+    </div>
+  `;
+  
+  modal.classList.remove('hidden');
+}
+
+window.viewRecordDetail = viewRecordDetail;
+window.closeModal = closeModal;
+window.toggleDarkMode = toggleDarkMode;
+window.backupData = backupData;
+window.importData = importData;
+window.clearAllData = clearAllData;
+window.handleInvoiceUpload = handleInvoiceUpload;
+window.applyOCR = applyOCR;
+window.showToast = showToast;
+window.removeAccImage = removeAccImage;
+window.editUser = editUser;
+window.saveUser = saveUser;
+window.deleteUser = deleteUser;
+</script>
+</body>
+</html>
